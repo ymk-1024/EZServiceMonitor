@@ -1,12 +1,14 @@
+import Settings from './components/Settings';
+import { useTheme } from './theme';
 import { setUrlValues, useUrlBoolean, useUrlState } from './navigation';
 import Dashboard from './components/Dashboard';
 import { useEffect, useMemo, useState } from 'react';
 import styled from '@emotion/styled';
-import { Activity, AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ArrowUpRight, Check, ChevronRight, CircleCheck, Clock3, KeyRound, LayoutDashboard, Pause, Plus, Radio, RefreshCw, Search, Server, Settings2, ShieldAlert, X } from 'lucide-react';
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ArrowUpRight, Check, ChevronRight, CircleCheck, Clock3, KeyRound, LayoutDashboard, Pause, Plus, Radio, RefreshCw, Search, Server, Settings2, ShieldAlert, X } from 'lucide-react';
 import { createApi, errorMessage } from './api';
 import type { CheckResult, Incident, Monitor, MonitorInput } from './types';
 import { Badge, Button, Empty, IconButton, Input, Mono, Notice, Panel, PanelHead, Select, Table, TableWrap, color } from './styles';
-import { ConfirmDialog, ConnectionDialog, MonitorForm, PushUrlDialog } from './components/Dialogs';
+import { ConfirmDialog, MonitorForm, PushUrlDialog } from './components/Dialogs';
 import MonitorDetail, { dateTime, statusLabel, tone } from './components/MonitorDetail';
 
 const Frame = styled.div`display: flex; min-height: 100dvh; @media(max-width: 760px) { flex-direction: column; }`;
@@ -17,7 +19,7 @@ const Sidebar = styled.aside`
 `;
 const Brand = styled.div`
   display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #fff; font-size: 20px; font-weight: 650; letter-spacing: -.8px;
-  > span { width: 31px; height: 31px; display: grid; place-items: center; background: #dc864e; border-radius: 9px; } svg { width: 22px; }
+  > img { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
   small { color: #9baea0; font-size: 9px; display: block; letter-spacing: 1.7px; margin-top: 3px; font-weight: 400; }
 `;
 const NavLabel = styled.p`font-size: 9px; color: #718b7e; letter-spacing: 1.6px; padding: 0 12px; margin: 46px 0 13px; @media(max-width: 760px) { display: none; }`;
@@ -30,7 +32,7 @@ const NavButton = styled.button<{ active?: boolean }>`
 `;
 const Workspace = styled.div`margin-left: 218px; flex: 1; min-width: 0; @media(max-width: 1100px) { margin-left: 184px; } @media(max-width: 760px) { margin-left: 0; }`;
 const Topbar = styled.header`
-  display: flex; align-items: center; justify-content: space-between; padding: 0 34px; height: 68px; border-bottom: 1px solid ${color.line}; background: #fbfcf9;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 34px; height: 68px; border-bottom: 1px solid ${color.line}; background: var(--shade-0);
   @media(max-width: 760px) { padding: 0 20px; height: 55px; }
 `;
 const Main = styled.main`padding: 34px; max-width: 1720px; margin: auto; @media(max-width: 1100px) { padding: 26px; } @media(max-width: 760px) { padding: 24px 16px; }`;
@@ -54,15 +56,15 @@ const Toolbar = styled.div`
   display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid ${color.line}; flex-wrap: wrap;
   > label { flex: 1; min-width: 160px; max-width: 280px; position: relative; }
   > label svg { position: absolute; left: 10px; top: 12px; width: 14px; height: 14px; color: #92a08e; }
-  input { padding-left: 32px; min-height: 37px; font-size: 11px; background: #fcfdfb; }
+  input { padding-left: 32px; min-height: 37px; font-size: 11px; background: var(--shade-1); }
 `;
 const FilterTabs = styled.div`
-  display: flex; gap: 3px; padding: 3px; border: 1px solid ${color.line}; background: #f6f8f3; border-radius: 6px;
+  display: flex; gap: 3px; padding: 3px; border: 1px solid ${color.line}; background: var(--shade-2); border-radius: 6px;
   button { padding: 5px 9px; font-size: 10px; cursor: pointer; border: 0; background: none; border-radius: 4px; color: ${color.muted}; }
-  button[aria-pressed=true] { color: ${color.ink}; background: white; box-shadow: 0 1px 3px #2c3b2010; }
+  button[aria-pressed=true] { color: ${color.ink}; background: var(--surface); box-shadow: 0 1px 3px #2c3b2010; }
 `;
 const MonitorRow = styled.tr<{ selected: boolean }>`
-  background: ${p => p.selected ? '#f6f8f0' : 'white'}; &:hover { background: #f9faf5; }
+  background: ${p => p.selected ? 'var(--shade-3)' : 'var(--surface)'}; &:hover { background: var(--shade-4); }
   td:first-of-type { border-left: 3px solid ${p => p.selected ? '#bd8a5b' : 'transparent'}; padding-left: 17px; }
 `;
 const MonitorTable = styled(Table)`
@@ -74,23 +76,24 @@ const MonitorTable = styled(Table)`
 `;
 const RowTitle = styled.button`
   background: none; border: 0; padding: 0; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; max-width: 100%; color: inherit;
-  > span:first-of-type { display: grid; place-items: center; background: #f1f4ed; border: 1px solid #e6ebe1; width: 32px; height: 32px; border-radius: 7px; flex-shrink: 0; }
+  > span:first-of-type { display: grid; place-items: center; background: var(--shade-5); border: 1px solid var(--shade-6); width: 32px; height: 32px; border-radius: 7px; flex-shrink: 0; }
   svg { width: 15px; height: 15px; color: #869576; }
   strong { font-size: 12px; font-weight: 600; display: block; overflow-wrap: anywhere; }
   small { font-size: 9px; letter-spacing: .7px; margin-top: 4px; }
 `;
 const ListFooter = styled.div`display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; border-top: 1px solid ${color.line}; font-size: 10px; color: ${color.muted};`;
 const Toast = styled.div<{ bad: boolean }>`
-  position: fixed; bottom: 24px; right: 24px; z-index: 50; max-width: min(460px, calc(100vw - 32px)); padding: 14px 16px; background: white;
+  position: fixed; bottom: 24px; right: 24px; z-index: 50; max-width: min(460px, calc(100vw - 32px)); padding: 14px 16px; background: var(--surface);
   border: 1px solid ${p => p.bad ? '#e4c2b9' : '#d1ddcb'}; border-left: 3px solid ${p => p.bad ? color.red : color.green};
   border-radius: 8px; box-shadow: 0 6px 30px #263d1c18; display: flex; gap: 10px; align-items: center; font-size: 12px; line-height: 1.8;
   > svg { width: 16px; height: 16px; color: ${p => p.bad ? color.red : color.green}; flex-shrink: 0; }
 `;
 
 export default function App() {
+  const [theme, toggleTheme] = useTheme();
   const [key, setKey] = useState('');
   const api = useMemo(() => createApi(key), [key]);
-  const [page, setPage] = useUrlState<'dashboard' | 'monitors' | 'incidents'>('page', 'dashboard', ['dashboard', 'monitors', 'incidents']);
+  const [page, setPage] = useUrlState<'dashboard' | 'monitors' | 'incidents' | 'settings'>('page', 'dashboard', ['dashboard', 'monitors', 'incidents', 'settings']);
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [selectedId, setSelectedId] = useUrlState<string>('monitor', '');
   const selected = monitors.find(row => row.uuid === selectedId);
@@ -109,7 +112,11 @@ export default function App() {
   const [allIncidents, setAllIncidents] = useState<Incident[]>([]);
   const [incidentError, setIncidentError] = useState('');
   const [incidentsLoading, setIncidentsLoading] = useState(false);
-  const [connection, setConnection] = useUrlBoolean('connection');
+  const [legacyConnection] = useUrlBoolean('connection');
+  const [legacyDiscord] = useUrlBoolean('discord');
+  useEffect(() => {
+    if (legacyConnection || legacyDiscord) setUrlValues({ page: 'settings', connection: null, discord: null }, true);
+  }, [legacyConnection, legacyDiscord]);
   const [editorId, setEditorId] = useUrlState<string>('edit', '');
   const editor = editorId === 'new' ? 'new' : monitors.find(monitor => monitor.uuid === editorId) || null;
   const setEditor = (value: Monitor | 'new' | null) => setEditorId(value === 'new' ? 'new' : value?.uuid || '');
@@ -245,32 +252,32 @@ export default function App() {
 
   return <Frame>
     <Sidebar>
-      <Brand><span><Activity /></span><div>EZ Monitor</div></Brand>
+      <Brand><img src="/app/service-icon.png" alt="" width={36} height={36} /><div>EZ Monitor</div></Brand>
       <NavLabel>WORKSPACE</NavLabel>
       <nav aria-label="メインナビゲーション" style={{ display: 'contents' }}>
         <NavButton active={page === 'dashboard'} onClick={() => setPage('dashboard')} aria-current={page === 'dashboard' ? 'page' : undefined} aria-label="監視ダッシュボード" title="監視ダッシュボード"><LayoutDashboard /><span>ダッシュボード</span></NavButton>
         <NavButton active={page === 'monitors'} onClick={() => setPage('monitors')} aria-current={page === 'monitors' ? 'page' : undefined} aria-label="監視管理" title="監視管理"><Server /><span>監視管理</span><b>{monitors.length}</b></NavButton>
         <NavButton active={page === 'incidents'} onClick={() => setPage('incidents')} aria-current={page === 'incidents' ? 'page' : undefined} title="インシデント"><ShieldAlert /><span>インシデント</span>{counts.down > 0 && <b>{counts.down}</b>}</NavButton>
-        <NavButton onClick={() => setConnection(true)} title="接続設定"><Settings2 /><span>接続設定</span></NavButton>
+        <NavButton active={page === 'settings'} onClick={() => setPage('settings')} aria-current={page === 'settings' ? 'page' : undefined} title="設定" aria-label="設定"><Settings2 /><span>設定</span></NavButton>
       </nav>
     </Sidebar>
     <Workspace>
-      <Topbar><div style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 11 }}><span style={{ color: color.muted }}>ワークスペース</span><ChevronRight size={12} /><span>{page === 'dashboard' ? 'ダッシュボード' : page === 'monitors' ? '監視管理' : 'インシデント'}</span></div><Button compact onClick={() => setConnection(true)}><KeyRound />{key ? 'API キー接続' : 'ローカル接続'}</Button></Topbar>
+      <Topbar><div style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 11 }}><span style={{ color: color.muted }}>ワークスペース</span><ChevronRight size={12} /><span>{page === 'dashboard' ? 'ダッシュボード' : page === 'monitors' ? '監視管理' : page === 'settings' ? '設定' : 'インシデント'}</span></div><div style={{ display: 'flex', gap: 8 }}><Button compact onClick={() => setPage('settings')}><KeyRound />{key ? 'API キー接続' : 'ローカル接続'}</Button></div></Topbar>
       <Main>
-        <PageHeading><div><h1>{page === 'dashboard' ? '監視ダッシュボード' : page === 'monitors' ? '監視管理' : 'インシデント'}</h1></div><div style={{ display: 'flex', gap: 9 }}><IconButton aria-label="最新の状態に更新" title="最新の状態に更新" onClick={() => setEpoch(n => n + 1)} disabled={loading}><RefreshCw /></IconButton><Button primary onClick={() => setEditor('new')}><Plus />監視を追加</Button></div></PageHeading>
-        {loadError && <div style={{ marginBottom: 20 }}><Notice bad role="alert"><AlertTriangle /><div>{loadError}{updated && <div>最終取得時点のデータを表示しています。</div>}<Button compact style={{ marginTop: 8 }} onClick={() => setConnection(true)}>接続設定を開く</Button></div></Notice></div>}
-        {page !== 'dashboard' && <Stats>
+        <PageHeading><div><h1>{page === 'dashboard' ? '監視ダッシュボード' : page === 'monitors' ? '監視管理' : page === 'settings' ? '設定' : 'インシデント'}</h1></div>{page !== 'settings' && <div style={{ display: 'flex', gap: 9 }}><IconButton aria-label="最新の状態に更新" title="最新の状態に更新" onClick={() => setEpoch(n => n + 1)} disabled={loading}><RefreshCw /></IconButton><Button primary onClick={() => setEditor('new')}><Plus />監視を追加</Button></div>}</PageHeading>
+        {loadError && page !== 'settings' && <div style={{ marginBottom: 20 }}><Notice bad role="alert"><AlertTriangle /><div>{loadError}{updated && <div>最終取得時点のデータを表示しています。</div>}<Button compact style={{ marginTop: 8 }} onClick={() => setPage('settings')}>接続設定を開く</Button></div></Notice></div>}
+        {(page === 'monitors' || page === 'incidents') && <Stats>
           <Stat><div>すべての監視<Server /></div><strong>{updated ? monitors.length : '—'}</strong><p>Pull {monitors.filter(m => m.check_type === 'pull').length} / Push {monitors.filter(m => m.check_type === 'push').length}</p></Stat>
           <Stat accent="#71a887"><div>正常に稼働<CircleCheck /></div><strong>{updated ? counts.up : '—'}</strong></Stat>
           <Stat accent="#d3a448"><div>警告<AlertTriangle /></div><strong>{updated ? counts.warning : '—'}</strong></Stat>
           <Stat accent={counts.down ? '#d26f5f' : '#b3bba9'}><div>障害を検知<ShieldAlert /></div><strong>{updated ? counts.down : '—'}</strong></Stat>
           <Stat accent="#b1ac8c"><div>停止中 / 確認待ち<Clock3 /></div><strong>{updated ? counts.paused + counts.unknown : '—'}</strong><p>停止 {counts.paused} / 初回確認待ち {counts.unknown}</p></Stat>
         </Stats>}
-        {page === 'dashboard' ? <Dashboard monitors={monitors} api={api} epoch={epoch} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} ready={!!updated && !loadError} onManage={id => { if (id) setSelectedId(id); setPage('monitors'); }} /> : page === 'monitors' ? <Columns>
+        {page === 'settings' ? <Settings api={api} currentKey={key} onSaveKey={value => { setKey(value); setEpoch(n => n + 1); }} theme={theme} onToggleTheme={toggleTheme} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} /> : page === 'dashboard' ? <Dashboard monitors={monitors} api={api} epoch={epoch} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} ready={!!updated && !loadError} onManage={id => { if (id) setSelectedId(id); setPage('monitors'); }} /> : page === 'monitors' ? <Columns>
           <Panel>
             <PanelHead><div><h2>監視一覧 <span style={{ color: color.muted, fontSize: 11, marginLeft: 6 }}>{monitors.length}</span></h2></div><Button compact aria-pressed={autoRefresh} onClick={() => setAutoRefresh(v => !v)}>{autoRefresh ? <Radio /> : <Pause />}{autoRefresh ? '自動更新中' : '自動更新オフ'}</Button></PanelHead>
             <Toolbar><label><Search /><Input aria-label="監視を検索" value={query} onChange={e => setQuery(e.target.value)} placeholder="監視名・URL で検索" /></label><FilterTabs aria-label="監視タイプで絞り込み">{(['all', 'pull', 'push'] as const).map(value => <button key={value} onClick={() => setKind(value)} aria-pressed={kind === value}>{value === 'all' ? 'すべて' : value.toUpperCase()}</button>)}</FilterTabs><Select aria-label="状態で絞り込み" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}><option value="all">すべての状態</option><option value="up">正常</option><option value="warning">警告</option><option value="down">障害</option><option value="unknown">確認待ち</option><option value="paused">停止中</option></Select></Toolbar>
-            {!updated && loading ? <Empty><RefreshCw /><h3>監視を読み込んでいます</h3></Empty> : !monitors.length ? <Empty><Server /><h3>{loadError ? '接続を確認してください' : '最初の監視を追加しましょう'}</h3><Button primary onClick={() => loadError ? setConnection(true) : setEditor('new')}>{loadError ? <KeyRound /> : <Plus />}{loadError ? '接続設定' : '監視を追加'}</Button></Empty>
+            {!updated && loading ? <Empty><RefreshCw /><h3>監視を読み込んでいます</h3></Empty> : !monitors.length ? <Empty><Server /><h3>{loadError ? '接続を確認してください' : '最初の監視を追加しましょう'}</h3><Button primary onClick={() => loadError ? setPage('settings') : setEditor('new')}>{loadError ? <KeyRound /> : <Plus />}{loadError ? '接続設定' : '監視を追加'}</Button></Empty>
               : !visible.length ? <Empty><Search /><h3>条件に一致する監視がありません</h3><Button compact onClick={() => { setQuery(''); setKind('all'); setFilterStatus('all'); }}>絞り込みを解除</Button></Empty>
               : <TableWrap><MonitorTable aria-label="監視一覧"><thead><tr><th>サービス / 監視方式</th><th>状態</th><th>応答時間</th><th aria-label="詳細" /></tr></thead><tbody>{visible.map(monitor => <MonitorRow key={monitor.uuid} selected={monitor.uuid === selectedId}>
                 <td><RowTitle onClick={() => setSelectedId(monitor.uuid)} aria-label={`${monitor.name}の詳細`} aria-pressed={monitor.uuid === selectedId}><span>{monitor.check_type === 'pull' ? <ArrowDownToLine /> : <ArrowUpFromLine />}</span><span><strong>{monitor.name}</strong><small>{monitor.check_type.toUpperCase()} · {monitor.interval}s</small></span></RowTitle></td>
@@ -291,7 +298,6 @@ export default function App() {
       </Main>
     </Workspace>
     {editor && <MonitorForm key={editorId} monitor={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={save} onPreview={input => api<{ json: unknown }>('/monitors/preview', { method: 'POST', body: input })} />}
-    {connection && <ConnectionDialog currentKey={key} onClose={() => setConnection(false)} onSave={value => { setKey(value); setConnection(false); setEpoch(n => n + 1); }} />}
     {confirm && <ConfirmDialog title={confirm.kind === 'delete' ? '監視を削除しますか？' : 'Push URL を再発行しますか？'} text={confirm.monitor.name} label={confirm.kind === 'delete' ? '監視を削除' : '再発行する'} danger={confirm.kind === 'delete'} busy={busy} error={confirmError} onClose={() => setConfirm(null)} onConfirm={() => void confirmAction()} />}
     {pushUrl && <PushUrlDialog url={pushUrl} onClose={() => setPushUrl(null)} />}
     {toast && <Toast bad={toast.bad} role={toast.bad ? 'alert' : 'status'}>{toast.bad ? <AlertTriangle /> : <Check />}<span>{toast.text}</span><IconButton compact aria-label="通知を閉じる" onClick={() => setToast(null)} style={{ border: 0, marginLeft: 8 }}><X /></IconButton></Toast>}

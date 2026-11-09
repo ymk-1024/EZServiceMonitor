@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test';
+
+test('issue a read-only key in Settings, read monitor data and revoke access', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/app/?page=settings');
+  await page.getByLabel('管理 API キー', { exact: true }).fill('ui-integration-key');
+  await page.getByRole('button', { name: '接続する', exact: true }).click();
+  const settings = page.getByRole('region', { name: '外部連携 API 設定' });
+  await expect(settings.getByText('発行済みのキーはありません。')).toBeVisible();
+  await settings.getByLabel('キーの名前', { exact: true }).fill('External Dashboard');
+  await settings.getByRole('button', { name: '読み取り専用キーを発行', exact: true }).click();
+  const token = await settings.getByLabel('発行した読み取り専用キー', { exact: true }).inputValue();
+  expect(token).toMatch(/^ezm_read_/);
+  const response = await request.get('/api/v1/summary', { headers: { Authorization: `Bearer ${token}` } });
+  expect(response.status()).toBe(200);
+  expect((await response.json()).data.total).toBeGreaterThanOrEqual(0);
+  await settings.getByRole('button', { name: '控えたので非表示にする' }).click();
+  await expect(settings.getByLabel('発行した読み取り専用キー', { exact: true })).toHaveCount(0);
+  await settings.getByRole('button', { name: 'キー一覧を更新' }).click();
+  await expect(settings.getByRole('table')).toContainText('External Dashboard');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await settings.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('integration-settings-mobile.png'), fullPage: true });
+  await settings.getByRole('button', { name: 'External Dashboardのキーを失効', exact: true }).click();
+  await settings.getByRole('button', { name: '失効する', exact: true }).click();
+  await expect(settings.getByText('失効済み', { exact: true })).toBeVisible();
+  expect((await request.get('/api/v1/summary', { headers: { Authorization: `Bearer ${token}` } })).status()).toBe(401);
+  await page.reload();
+  await page.getByLabel('管理 API キー', { exact: true }).fill('ui-integration-key');
+  await page.getByRole('button', { name: '接続する', exact: true }).click();
+  await expect(settings.getByRole('table')).toContainText('External Dashboard');
+  await expect(settings.getByLabel('発行した読み取り専用キー', { exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

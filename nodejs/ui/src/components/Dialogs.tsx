@@ -8,7 +8,7 @@ import type { JsonField, Monitor, MonitorInput } from '../types';
 import { errorMessage } from '../api';
 
 const Shell = styled.dialog`
-  border: 1px solid #e4e8e0; border-radius: 13px; padding: 0; width: min(590px, calc(100vw - 32px));
+  border: 1px solid var(--shade-27); border-radius: 13px; padding: 0; width: min(590px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px); color: ${color.ink}; box-shadow: 0 24px 100px #13251f33;
   &::backdrop { background: #15271d66; backdrop-filter: blur(3px); }
 `;
@@ -20,7 +20,7 @@ const Body = styled.div`padding: 24px; display: flex; flex-direction: column; ga
 const Footer = styled.div`display: flex; justify-content: flex-end; gap: 9px; border-top: 1px solid ${color.line}; padding: 18px 24px;`;
 const TypeButton = styled.button<{ active: boolean }>`
   display: flex; flex-direction: column; text-align: left; gap: 6px; padding: 14px; border-radius: 7px; font-size: 13px;
-  border: 1px solid ${p => p.active ? '#cd885b' : '#e2e7e0'}; background: ${p => p.active ? '#fcf7f0' : 'white'}; cursor: pointer;
+  border: 1px solid ${p => p.active ? '#cd885b' : 'var(--shade-28)'}; background: ${p => p.active ? 'var(--shade-29)' : 'var(--surface)'}; cursor: pointer;
   span { font-size: 11px; color: ${color.muted}; line-height: 1.6; } &:disabled { cursor: default; }
 `;
 
@@ -124,15 +124,6 @@ export function MonitorForm({ monitor, onClose, onSave, onPreview }: {
       </fieldset>
       <Footer><Button type="button" onClick={onClose} disabled={busy}>キャンセル</Button><Button primary type="submit" disabled={busy}>{busy ? '保存中…' : monitor ? '変更を保存' : '監視を追加'}</Button></Footer>
     </form>
-  </Dialog>;
-}
-
-export function ConnectionDialog({ currentKey, onSave, onClose }: { currentKey: string; onSave: (key: string) => void; onClose: () => void }) {
-  const [key, setKey] = useState(currentKey);
-  return <Dialog title="接続設定" onClose={onClose}>
-    <form onSubmit={e => { e.preventDefault(); onSave(key.trim()); }}><Body>
-      <Field>管理 API キー<Input autoFocus type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} placeholder="API キーを入力" /></Field>
-    </Body><Footer><Button type="button" onClick={onClose}>キャンセル</Button><Button type="submit" primary>接続する</Button></Footer></form>
   </Dialog>;
 }
 

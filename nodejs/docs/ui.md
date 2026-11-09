@@ -26,7 +26,12 @@ UI の型チェック・ビルドが実行され、その後にサーバーが�
 - 監視の追加・編集：pull / push の登録、間隔・しきい値・保存期間、HTTP リクエストと判定条件を設定できます。
 - 監視の操作：停止・再開、pull の手動実行（停止中も実行可能）、push URL の再発行、削除に対応します。
 - インシデント：監視ごとの直近100件の障害・復旧履歴をまとめて確認できます。
-- 接続設定：サーバーで指定した `MONITOR_API_KEY` を入力します。キーは画面のメモリ内だけで保持します。再読み込み後は再入力してください。
+- 設定：接続設定・表示設定・Discord Bot 設定を同じページにまとめています。
+- 設定内の接続設定：サーバーで指定した `MONITOR_API_KEY` を入力します。キーは画面のメモリ内だけで保持します。再読み込み後は再入力してください。
+- 設定内の表示設定：ライト／ダークモードの切り替えと自動更新の有効／無効を操作できます。テーマはブラウザーに保存します。
+- 設定内の公開 URL 設定：外部向けの公開ベース URL を保存します。Push URL の新規発行・再発行と外部連携 API 欄の URL 表示に即時反映し、再起動後も保持します。空欄で保存すると環境変数・既定値に戻ります。
+- 設定内の Discord Bot 設定：トークンの接続・通知先の選択・テスト送信・設定削除を操作できます。
+- 設定内の外部連携 API：読み取り専用キーの発行・一覧・失効を操作できます。取得方法は [外部連携 API](integration-api.md) を参照してください。
 
 表示は既定で5秒ごとに更新します。自動更新の停止・手動更新も可能です。
 通信に失敗した場合はエラーと最終取得データであることを表示します。
@@ -133,10 +138,11 @@ Pull 監視の「応答時間の警告しきい値（ms・0：無効）」で遅
 画面状態を `/app/` のクエリ文字列に反映します。マウスの戻る／進むボタン、ブラウザーの戻る／進む、URL の直接入力に対応します。
 例：`/app/?page=monitors&monitor=<監視ID>&tab=settings&type=pull&status=warning`。
 
-- `page`：dashboard / monitors / incidents。省略時は dashboard。
+- `page`：dashboard / monitors / incidents / settings。省略時は dashboard。
 - `monitor`、`tab`：選択監視と実行結果・障害履歴・設定タブ。
 - `q`、`type`、`status`、`refresh`：検索、方式・状態フィルター、自動更新。
-- `edit`、`connection`、`confirm`、`confirm-monitor`：監視追加・編集、接続設定、確認ダイアログ。
+- `edit`、`confirm`、`confirm-monitor`：監視追加・編集、確認ダイアログ。
+- `page=settings`：接続・表示・Discord Bot の設定ページ。旧 `connection=1`・`discord=1` URL からもこのページに移動します。
 - `layout`、`card-dialog`、`card-edit`、`card-monitor`、`card-kind`、`card-field`、`card-series`：配置編集モードとカードの内容編集状態。
 
 同時に変わる画面状態は1つの履歴として扱い、検索文字の連続入力はまとめます。定期取得は履歴を増やしません。

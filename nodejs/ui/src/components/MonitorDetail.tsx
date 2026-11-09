@@ -27,7 +27,7 @@ const Tabs = styled.div`
 `;
 const LogList = styled.div`padding: 0 20px 8px; max-height: 330px; overflow-y: auto;`;
 const LogRow = styled.div`
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 13px 0; border-top: 1px solid #eef1eb;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 13px 0; border-top: 1px solid var(--shade-30);
   > div { min-width: 0; } small { font-size: 10px; color: ${color.muted}; display: block; margin-top: 5px; }
   p { font-size: 10px; line-height: 1.6; color: ${color.red}; margin: 6px 0 0; overflow-wrap: anywhere; }
 `;
@@ -63,11 +63,11 @@ export function ResponseChart({ results }: { results: CheckResult[] }) {
   if (current) segments.push(current);
   return <div>
     <svg viewBox="0 0 300 112" width="100%" height="122" role="img" aria-label={`直近${values.length}回の応答時間、最大${max}ミリ秒`}>
-      {[26, 58, 90].map(v => <line key={v} x1="12" y1={v} x2="288" y2={v} stroke="#e8ede5" strokeDasharray="3 4" />)}
-      {segments.map((d, i) => <path key={i} d={d} fill="none" stroke="#759970" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />)}
-      {values.length === 1 && values[0].response_time !== null && <circle cx={x(0)} cy={y(values[0].response_time)} r="3" fill="#759970" />}
-      <text x="12" y="108" fill="#909b8d" fontSize="9">{dateTime(values[0]?.created_at).slice(6)}</text>
-      <text x="288" y="108" textAnchor="end" fill="#909b8d" fontSize="9">{dateTime(values.at(-1)?.created_at).slice(6)}</text>
+      {[26, 58, 90].map(v => <line key={v} x1="12" y1={v} x2="288" y2={v} stroke="var(--shade-31)" strokeDasharray="3 4" />)}
+      {segments.map((d, i) => <path key={i} d={d} fill="none" stroke="var(--shade-33)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />)}
+      {values.length === 1 && values[0].response_time !== null && <circle cx={x(0)} cy={y(values[0].response_time)} r="3" fill="var(--shade-33)" />}
+      <text x="12" y="108" fill="var(--shade-32)" fontSize="9">{dateTime(values[0]?.created_at).slice(6)}</text>
+      <text x="288" y="108" textAnchor="end" fill="var(--shade-32)" fontSize="9">{dateTime(values.at(-1)?.created_at).slice(6)}</text>
     </svg>
     <div style={{ display: 'flex', justifyContent: 'space-between' }}><Muted>直近 {values.length} 回</Muted><Mono>最大 {max} ms</Mono></div>
   </div>;

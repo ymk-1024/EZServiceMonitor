@@ -1,5 +1,8 @@
 # 監視 API
 
+外部アプリからデータのみを取得する場合は、[専用の読み取り専用 API](integration-api.md) を利用できます。
+管理 UI の「設定」→「外部連携 API」からキーを発行してください。
+
 ## 起動と設定
 
 `nodejs/` で `npm install` → `npm start` を実行します。
@@ -13,9 +16,18 @@ DB の再作成や既存データのリセットは行いません。
 | `NODE_PORT` | 待ち受けポート。既定 3000 |
 | `SQLITE_PATH` | 既存 DB のパス。既定 `data/ez-service-monitor.sqlite`。相対パスは nodejs/ 基準 |
 | `MONITOR_API_KEY` | 管理 API 用の秘密鍵。設定すると全管理リクエストに `Authorization: Bearer <秘密鍵>` が必要 |
-| `PUBLIC_BASE_URL` | 発行する push URL の外部向けベース URL。未設定時は `http://localhost:<実ポート>` |
+| `PUBLIC_BASE_URL` | 発行する push URL の外部向けベース URL。GUI の公開 URL 設定が優先。両方未設定時は `http://localhost:<実ポート>` |
 
 管理キー未設定時は管理 API をループバック接続に限定します。
+
+公開 URL は管理画面の「設定」→「公開 URL 設定」でも変更できます。ホスト名と任意のポートまでを含む HTTP(S) URL を指定し、`/app/` などのパスは含めません。
+保存後に発行・再発行する Push URL に反映します。既存の URL を自動書き換え・無効化しません。
+再発行を行った場合はトークンが変わるため、送信元で利用する URL も更新してください。
+待ち受けポート・DNS・HTTPS の設定は変更しません。
+
+管理認証付き `GET /api/server-settings` で `{ publicBaseUrl, effectiveBaseUrl, source }` を取得でき、
+`PUT /api/server-settings` に `{ "publicBaseUrl": "https://monitor.example.com" }` を送ると保存できます。
+空文字を指定すると GUI の設定を削除します。`source` は `settings` / `environment` / `default` です。
 外部アクセスやリバースプロキシ経由で使う場合は `MONITOR_API_KEY` を設定し、HTTPS を使用してください。
 push URL 自体が認証情報です。作成時と再発行時だけ返し、DB にはトークンの SHA-256 ハッシュを保存します。
 監視一覧や詳細から元の URL は取得できないので、必要なら再発行してください。

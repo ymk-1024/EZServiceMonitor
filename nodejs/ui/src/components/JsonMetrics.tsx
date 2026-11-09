@@ -25,13 +25,13 @@ export default function JsonMetrics({ fields, results }: { fields: JsonField[]; 
     const latest = values.at(-1)?.value;
     return <div key={JSON.stringify(field.path)} style={{ overflowWrap: 'anywhere' }}>
       {(field.type !== 'string' || field.title?.trim()) && <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11 }}><strong>{fieldLabel(field)}</strong>{field.type !== 'string' && <Mono>{latest === null || latest === undefined ? '未取得' : String(latest)}</Mono>}</div>}
-      {field.type === 'string' && <div aria-label={`${fieldLabel(field)} の文字列`} style={{ padding: 12, background: '#f6f8f3', borderRadius: 6, fontSize: 12, lineHeight: 1.8 }}>{typeof latest === 'string' ? <JsonText value={latest} /> : <Muted>未取得</Muted>}</div>}
+      {field.type === 'string' && <div aria-label={`${fieldLabel(field)} の文字列`} style={{ padding: 12, background: 'var(--shade-2)', borderRadius: 6, fontSize: 12, lineHeight: 1.8 }}>{typeof latest === 'string' ? <JsonText value={latest} /> : <Muted>未取得</Muted>}</div>}
       {field.type === 'number' && (numbers.length ? <>
         <svg viewBox="0 0 300 112" width="100%" height="122" role="img" aria-label={`${fieldLabel(field)} の数値グラフ`}>
-          {[26, 57, 88].map(v => <line key={v} x1="12" y1={v} x2="288" y2={v} stroke="#e8ede5" />)}
-          <path d={path} fill="none" stroke="#759970" strokeWidth="2" />
-          {values.map((row, index) => typeof row.value === 'number' && <circle key={index} cx={x(index)} cy={y(row.value)} r="2.5" fill="#759970"><title>{new Date(row.at).toLocaleString('ja-JP')}: {row.value}</title></circle>)}
-          <text x="12" y="108" fontSize="9" fill="#909b8d">{values[0] && new Date(values[0].at).toLocaleTimeString('ja-JP')}</text><text x="288" y="108" textAnchor="end" fontSize="9" fill="#909b8d">{values.at(-1) && new Date(values.at(-1)!.at).toLocaleTimeString('ja-JP')}</text>
+          {[26, 57, 88].map(v => <line key={v} x1="12" y1={v} x2="288" y2={v} stroke="var(--shade-31)" />)}
+          <path d={path} fill="none" stroke="var(--shade-33)" strokeWidth="2" />
+          {values.map((row, index) => typeof row.value === 'number' && <circle key={index} cx={x(index)} cy={y(row.value)} r="2.5" fill="var(--shade-33)"><title>{new Date(row.at).toLocaleString('ja-JP')}: {row.value}</title></circle>)}
+          <text x="12" y="108" fontSize="9" fill="var(--shade-32)">{values[0] && new Date(values[0].at).toLocaleTimeString('ja-JP')}</text><text x="288" y="108" textAnchor="end" fontSize="9" fill="var(--shade-32)">{values.at(-1) && new Date(values.at(-1)!.at).toLocaleTimeString('ja-JP')}</text>
         </svg><Muted>最小 {min} / 最大 {max} · 直近 {values.length} 回</Muted>
       </> : <p><Muted>データなし</Muted></p>)}
     </div>;

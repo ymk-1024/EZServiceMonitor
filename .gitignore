@@ -7,3 +7,4 @@
 /nodejs/**/*.sqlite
 /nodejs/**/*.sqlite-wal
 /nodejs/**/*.sqlite-shm
+/nodejs/**/*.discord-key

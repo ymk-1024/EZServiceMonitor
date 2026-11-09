@@ -1,0 +1,30 @@
+import { test, expect } from '@playwright/test';
+
+test('OS のテーマに追従し、手動の切り替えを再読み込み後も保持する', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/app/');
+  const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 32, 27)');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(root).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: '設定', exact: true }).click();
+  await expect(page.getByRole('region', { name: '接続設定' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '表示設定' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Discord Bot 設定' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '設定', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('checkbox', { name: '監視データを自動更新する' }).uncheck();
+  await expect(page).toHaveURL(/refresh=0/);
+  await page.getByRole('button', { name: 'ダークモードに切り替え' }).click();
+  await page.reload();
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: '監視ダッシュボード', exact: true }).click();
+  await page.getByRole('button', { name: '監視を追加', exact: true }).first().click();
+  await expect(page.getByRole('dialog')).toHaveCSS('background-color', 'rgb(30, 44, 39)');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '設定', exact: true }).click();
+  await page.getByRole('button', { name: 'ライトモードに切り替え' }).click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
+  await expect(root).toHaveAttribute('data-theme', 'light');
+});

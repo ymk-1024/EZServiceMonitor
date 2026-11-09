@@ -4,11 +4,18 @@ import dotenv from "dotenv";
 import cookieParser from 'cookie-parser';
 import routes from "./src/router/index.mjs"
 import healthRoutes from './src/router/health.mjs';
-import db from './src/db/index.mjs';
+import db, { databasePath } from './src/db/index.mjs';
+import { createDiscordBotService, createTokenVault } from './src/service/discordBotService.mjs';
+import { createDiscordRouter } from './src/router/discord.mjs';
 import { migrate } from './src/db/migrations.mjs';
 import { fileURLToPath } from 'node:url';
 import { createMonitorService } from './src/service/monitorService.mjs';
 import { createMonitorRouter } from './src/router/monitor.mjs';
+import { createIntegrationKeyService } from './src/service/integrationKeyService.mjs';
+import { createMonitorReadService } from './src/service/monitorReadService.mjs';
+import { createIntegrationKeyRouter, createMonitorReadRouter } from './src/router/integrations.mjs';
+import { createPublicUrlService } from './src/service/publicUrlService.mjs';
+import { createServerSettingsRouter } from './src/router/serverSettings.mjs';
 
 dotenv.config();
 
@@ -24,8 +31,14 @@ try {
 
 const app = express();
 const monitors = createMonitorService(db);
+const integrationKeys = createIntegrationKeyService(db);
+const discord = createDiscordBotService(db, monitors, { vault: createTokenVault(`${databasePath}.discord-key`) });
 
 const PORT = process.env.NODE_PORT || 3000;
+const publicUrls = createPublicUrlService(db, {
+    environmentUrl: process.env.PUBLIC_BASE_URL,
+    defaultUrl: () => `http://localhost:${server.address().port}`,
+});
 
 app.use(express.json());
 app.use(cookieParser());
@@ -41,9 +54,13 @@ app.get('/', (req, res) => {
 app.use('/health', healthRoutes);
 
 app.use("/api", routes);
+app.use('/api/server-settings', createServerSettingsRouter(publicUrls, { apiKey: process.env.MONITOR_API_KEY }));
+app.use('/api/integration-keys', createIntegrationKeyRouter(integrationKeys, { apiKey: process.env.MONITOR_API_KEY }));
+app.use('/api/v1', createMonitorReadRouter(createMonitorReadService(db, monitors), integrationKeys));
+app.use('/api/discord', createDiscordRouter(discord, { apiKey: process.env.MONITOR_API_KEY }));
 app.use('/api', createMonitorRouter(monitors, {
     apiKey: process.env.MONITOR_API_KEY,
-    baseUrl: () => process.env.PUBLIC_BASE_URL || `http://localhost:${server.address().port}`,
+    baseUrl: publicUrls.effectiveUrl,
 }));
 app.use((error, req, res, next) => {
     const status = error.status >= 400 && error.status < 600 ? error.status : 500;
@@ -53,6 +70,7 @@ app.use((error, req, res, next) => {
 
 const server = app.listen(PORT, "::", () => {
     monitors.start();
+    void discord.start();
     const red = '\u001b[31m';
     const reset = '\u001b[0m';
     console.log(red + 'ちゃんとデバッグしましたか...？？？' + reset)
@@ -69,7 +87,7 @@ let shuttingDown = false;
 const shutdown = () => {
     if (shuttingDown) return;
     shuttingDown = true;
-    const stopped = monitors.stop();
+    const stopped = Promise.all([monitors.stop(), discord.stop()]);
     server.close(async () => {
         await stopped;
         db.close();

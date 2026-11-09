@@ -40,7 +40,7 @@ test('Rust-compatible routes and existing API with SQLite initialization', { tim
         assert.deepEqual(await response.json(), { status: 'running', message: 'running' });
         const db = new Database(databasePath);
         try {
-            assert.equal(db.prepare('SELECT count(*) AS n FROM schema_migrations').get().n, 5);
+            assert.equal(db.prepare('SELECT count(*) AS n FROM schema_migrations').get().n, 8);
             assert.equal(db.prepare('SELECT count(*) AS n FROM users').get().n, 0);
             assert.equal(db.prepare('SELECT count(*) AS n FROM health_check_list').get().n, 0);
         } finally {
@@ -53,6 +53,17 @@ test('Rust-compatible routes and existing API with SQLite initialization', { tim
             return { status: result.status, body: result.status === 204 ? null : await result.json() };
         };
         assert.equal((await api('/monitors', 'GET', undefined, false)).status, 401);
+        for (const [path, method, body] of [['/discord', 'GET'], ['/discord', 'PUT', { token: 'secret' }], ['/discord', 'DELETE'], ['/discord/channels', 'GET'], ['/discord/test', 'POST']]) {
+            assert.equal((await api(path, method, body, false)).status, 401);
+        }
+        const discord = await api('/discord');
+        assert.equal(discord.status, 200);
+        assert.equal(discord.body.configured, false);
+        assert.equal(discord.body.connected, false);
+        assert.equal((await api('/discord', 'PUT', { token: '' })).status, 400);
+        assert.equal((await api('/discord/channels')).status, 400);
+        assert.equal((await api('/discord/test', 'POST')).status, 400);
+        assert.equal((await api('/discord', 'DELETE')).status, 200);
         assert.equal((await api('/monitors', 'POST', { name: 'bad', url: 'file:///test' })).status, 400);
         const created = await api('/monitors', 'POST', { name: 'Push agent', check_type: 'push', failure_threshold: 1 });
         assert.equal(created.status, 201);
@@ -73,6 +84,22 @@ test('Rust-compatible routes and existing API with SQLite initialization', { tim
         assert.ok(pushResults.some(row => row.response_body && JSON.parse(row.response_body)[0].value === 42.5));
         assert.ok(pushResults.every(row => !row.response_body?.includes('not saved')));
         assert.ok(pushResults.some(row => row.response_body === null));
+
+        assert.equal((await api('/server-settings', 'GET', undefined, false)).status, 401);
+        assert.equal((await api('/server-settings', 'PUT', { publicBaseUrl: 'https://public.example' }, false)).status, 401);
+        assert.equal((await api('/server-settings')).body.effectiveBaseUrl, base);
+        const publicSettings = await api('/server-settings', 'PUT', { publicBaseUrl: 'https://monitor.example:8443/' });
+        assert.equal(publicSettings.status, 200);
+        assert.equal(publicSettings.body.effectiveBaseUrl, 'https://monitor.example:8443');
+        assert.equal((await fetch(created.body.push_url)).status, 200, 'Existing push tokens must remain valid');
+        const publicPush = await api('/monitors', 'POST', { name: 'Public push', check_type: 'push' });
+        assert.ok(publicPush.body.push_url.startsWith('https://monitor.example:8443/api/push/'));
+        const publicRotated = await api(`/monitors/${publicPush.body.uuid}/push-url`, 'POST');
+        assert.ok(publicRotated.body.push_url.startsWith('https://monitor.example:8443/api/push/'));
+        assert.equal((await api('/server-settings', 'PUT', { publicBaseUrl: 'https://monitor.example/app/' })).status, 400);
+        assert.equal((await api('/server-settings')).body.effectiveBaseUrl, 'https://monitor.example:8443');
+        assert.equal((await api('/server-settings', 'PUT', { publicBaseUrl: '' })).body.effectiveBaseUrl, base);
+        await api(`/monitors/${publicPush.body.uuid}`, 'DELETE');
 
         assert.equal((await api(`/monitors/${id}/incidents`)).status, 200);
         assert.equal((await api(`/monitors/${id}/recover`, 'POST', undefined, false)).status, 401);

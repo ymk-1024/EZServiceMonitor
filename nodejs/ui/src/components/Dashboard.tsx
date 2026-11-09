@@ -39,7 +39,7 @@ function loadCards(): Card[] {
 const Board = styled.div<{ editing: boolean }>`
   display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 80px; gap: 16px;
   min-height: 480px; align-content: start; border-radius: 10px;
-  background: ${p => p.editing ? 'radial-gradient(#c5cec0 1px, transparent 1px)' : 'transparent'}; background-size: 16px 16px;
+  background: ${p => p.editing ? 'radial-gradient(var(--shade-34) 1px, transparent 1px)' : 'transparent'}; background-size: 16px 16px;
   @media(max-width: 760px) { display: flex; flex-direction: column; min-height: 0; }
 `;
 const Tile = styled(Panel)<{ cardHeight: number }>`
@@ -52,7 +52,7 @@ const Handle = styled(IconButton)`
   touch-action: none; cursor: grab; &:active { cursor: grabbing; }
   @media(max-width: 760px) { display: none; }
 `;
-const Resize = styled(Handle)`position: absolute; bottom: 3px; right: 3px; padding: 3px; min-height: 23px; min-width: 23px; cursor: nwse-resize; border: 0; background: #f1f5ee;`;
+const Resize = styled(Handle)`position: absolute; bottom: 3px; right: 3px; padding: 3px; min-height: 23px; min-width: 23px; cursor: nwse-resize; border: 0; background: var(--shade-22);`;
 const Controls = styled.div`display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 20px;`;
 
 export default function Dashboard({ monitors, api, epoch, autoRefresh, onAutoRefresh, onManage, ready }: {

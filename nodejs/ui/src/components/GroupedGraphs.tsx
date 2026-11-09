@@ -29,7 +29,7 @@ export default function GroupedGraphs({ kind, series, compact }: { kind: 'respon
         </div>)}
       </div>
       {numbers.length ? <svg viewBox="0 0 500 180" width="100%" height="180" role="img" aria-label={`${series.length}系列の${kind === 'response' ? '応答時間' : '数値'}グラフ`}>
-        {[24, 86, 148].map((position, index) => <g key={position}><line x1="48" y1={position} x2="484" y2={position} stroke="#e8ede5" /><text x="42" y={position + 3} textAnchor="end" fontSize="9" fill="#7a8582">{(max - (max - min) * index / 2).toLocaleString('ja-JP', { maximumFractionDigits: 2 })}</text></g>)}
+        {[24, 86, 148].map((position, index) => <g key={position}><line x1="48" y1={position} x2="484" y2={position} stroke="var(--shade-31)" /><text x="42" y={position + 3} textAnchor="end" fontSize="9" fill="var(--muted)">{(max - (max - min) * index / 2).toLocaleString('ja-JP', { maximumFractionDigits: 2 })}</text></g>)}
         {series.map((row, index) => {
           let previous = false;
           const path = values[index].map(point => {
@@ -42,7 +42,7 @@ export default function GroupedGraphs({ kind, series, compact }: { kind: 'respon
             {values[index].map((point, i) => point.value !== null && Number.isFinite(point.at) && <circle key={i} cx={x(point.at)} cy={y(point.value)} r="2.5" fill={palette[index % palette.length]}><title>{row.label} · {new Date(point.at).toLocaleString('ja-JP')}: {point.value}</title></circle>)}
           </g>;
         })}
-        <text x="48" y="173" fontSize="9" fill="#7a8582">{new Date(first).toLocaleTimeString('ja-JP')}</text><text x="484" y="173" textAnchor="end" fontSize="9" fill="#7a8582">{new Date(last).toLocaleTimeString('ja-JP')}</text>
+        <text x="48" y="173" fontSize="9" fill="var(--muted)">{new Date(first).toLocaleTimeString('ja-JP')}</text><text x="484" y="173" textAnchor="end" fontSize="9" fill="var(--muted)">{new Date(last).toLocaleTimeString('ja-JP')}</text>
       </svg> : <Muted>データなし</Muted>}
     </>}
   </div>;
