@@ -48,7 +48,7 @@ test('Rust-compatible routes and existing API with SQLite initialization', { tim
         assert.deepEqual(await response.json(), { status: 'running', message: 'running' });
         const db = new Database(databasePath);
         try {
-            assert.equal(db.prepare('SELECT count(*) AS n FROM schema_migrations').get().n, 10);
+            assert.equal(db.prepare('SELECT count(*) AS n FROM schema_migrations').get().n, 11);
             assert.equal(db.prepare('SELECT count(*) AS n FROM users').get().n, 0);
             assert.equal(db.prepare('SELECT count(*) AS n FROM health_check_list').get().n, 0);
         } finally {

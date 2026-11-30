@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import styled from '@emotion/styled';
 import App from '../App';
-import { createApi, errorMessage } from '../api';
+import { ApiError, createApi, errorMessage } from '../api';
 import { Button, Field, Input, Notice, Panel, PanelHead } from '../styles';
 
 const Layout = styled.main`
@@ -17,6 +17,8 @@ type Session = { configured: boolean; authenticated: boolean };
 export default function WebLogin() {
   const [session, setSession] = useState<Session | null>(null);
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -33,17 +35,27 @@ export default function WebLogin() {
     return () => controller.abort();
   }, [attempt]);
 
+  const setup = session?.configured === false;
+
   async function login(event: FormEvent) {
     event.preventDefault();
+    if (setup && password !== confirmation) {
+      setError('確認用パスワードが一致しません。');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
-      await sessionApi('/web-session/login', { method: 'POST', body: { password } });
+      const path = setup ? '/web-session/setup' : '/web-session/login';
+      await sessionApi(path, { method: 'POST', body: setup ? { code, password } : { password } });
+      setCode('');
       setSession({ configured: true, authenticated: true });
     } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 409) setAttempt(value => value + 1);
       setError(errorMessage(cause));
     } finally {
       setPassword('');
+      setConfirmation('');
       setBusy(false);
     }
   }
@@ -57,14 +69,27 @@ export default function WebLogin() {
   if (session?.authenticated) return <App api={api} onLogout={logout} />;
 
   return <Layout><Panel>
-    <PanelHead><h1>EZ Monitor にログイン</h1></PanelHead>
+    <PanelHead><h1>{setup ? 'EZ Monitor の初期ログイン設定' : 'EZ Monitor にログイン'}</h1></PanelHead>
     <form onSubmit={login}>
-      {session?.configured && <>
-        <Field>パスワード<Input type="password" autoComplete="current-password" value={password}
-          onChange={event => setPassword(event.target.value)} required disabled={busy} /></Field>
-        <div><Button primary type="submit" disabled={busy}>{busy ? 'ログイン中…' : 'ログイン'}</Button></div>
+      {session && <>
+        {setup && <Field>セットアップコード
+          <Input value={code} onChange={event => setCode(event.target.value)} autoComplete="off"
+            spellCheck={false} required disabled={busy} />
+          <small>サーバーを起動した端末の「Web UI setup code」を入力してください。</small>
+        </Field>}
+        <Field>{setup ? '新しいパスワード' : 'パスワード'}
+          <Input type="password" autoComplete={setup ? 'new-password' : 'current-password'} value={password}
+            onChange={event => setPassword(event.target.value)} minLength={setup ? 12 : undefined}
+            maxLength={setup ? 256 : undefined} required disabled={busy} />
+        </Field>
+        {setup && <Field>パスワードの確認
+          <Input type="password" autoComplete="new-password" value={confirmation}
+            onChange={event => setConfirmation(event.target.value)} required disabled={busy} />
+        </Field>}
+        <div><Button primary type="submit" disabled={busy}>
+          {setup ? 'パスワードを設定してログイン' : busy ? 'ログイン中…' : 'ログイン'}
+        </Button></div>
       </>}
-      {session && !session.configured && <Notice bad role="alert">サーバーの設定で WEB_UI_PASSWORD を設定し、サーバーを再起動してください。</Notice>}
       {error && <Notice bad role="alert">{error}</Notice>}
       {!session && (error
         ? <div><Button type="button" onClick={() => { setError(''); setAttempt(value => value + 1); }}>再試行</Button></div>

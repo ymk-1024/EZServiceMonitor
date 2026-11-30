@@ -45,7 +45,7 @@ const publicUrls = createPublicUrlService(db, {
     defaultUrl: () => `http://localhost:${server.address().port}`,
 });
 
-const webSession = createWebSession(process.env.WEB_UI_PASSWORD);
+const webSession = createWebSession(db, process.env.WEB_UI_PASSWORD);
 app.use(cookieParser());
 app.use('/api', webSession.authenticate);
 
@@ -85,6 +85,7 @@ app.use((error, req, res, next) => {
 });
 
 const server = app.listen(PORT, "::", () => {
+    webSession.printSetupCode();
     monitors.start();
     void discord.start();
     vulnerabilities.start();
