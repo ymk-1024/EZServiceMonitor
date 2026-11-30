@@ -48,7 +48,12 @@ app.use('/api/vulnerabilities', createVulnerabilityRouter(vulnerabilities, { api
 app.use(express.json());
 app.use(cookieParser());
 
-app.use(helmet());
+app.use(helmet({
+    // The management UI is also served over plain HTTP on LAN addresses.
+    contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+    crossOriginOpenerPolicy: false,
+    originAgentCluster: false,
+}));
 
 const uiDirectory = fileURLToPath(new URL('./dist/ui/', import.meta.url));
 app.use('/app', express.static(uiDirectory));

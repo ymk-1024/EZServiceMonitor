@@ -35,6 +35,14 @@ test('Rust-compatible routes and existing API with SQLite initialization', { tim
             assert.match(response.headers.get('content-type'), /text\/plain/);
             assert.equal(await response.text(), expected);
         }
+        // Static files and API responses share the HTTP server's security headers.
+        const headers = (await fetch(base + '/')).headers;
+        const csp = headers.get('content-security-policy');
+        assert.match(csp, /default-src 'self'/);
+        assert.doesNotMatch(csp, /upgrade-insecure-requests/);
+        assert.equal(headers.get('cross-origin-opener-policy'), null);
+        assert.equal(headers.get('origin-agent-cluster'), null);
+
         const response = await fetch(base + '/api/v1.0');
         assert.equal(response.status, 200);
         assert.deepEqual(await response.json(), { status: 'running', message: 'running' });
