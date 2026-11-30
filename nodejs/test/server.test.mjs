@@ -14,7 +14,7 @@ test('Rust-compatible routes and existing API with SQLite initialization', { tim
     const child = spawn(process.execPath, ['server.mjs'], {
         cwd: fileURLToPath(new URL('../', import.meta.url)),
         env: { ...process.env, NODE_PORT: '0', SQLITE_PATH: databasePath,
-            MONITOR_API_KEY: 'integration-test-key', PUBLIC_BASE_URL: '' },
+            MONITOR_API_KEY: 'integration-test-key', WEB_UI_PASSWORD: 'integration-web-password', PUBLIC_BASE_URL: '' },
     });
     const exited = once(child, 'exit');
     let output = '';
@@ -61,6 +61,25 @@ test('Rust-compatible routes and existing API with SQLite initialization', { tim
             return { status: result.status, body: result.status === 204 ? null : await result.json() };
         };
         assert.equal((await api('/monitors', 'GET', undefined, false)).status, 401);
+
+        const sessionRequest = (path, options = {}) => fetch(base + '/api/web-session' + path, options);
+        const login = origin => sessionRequest('/login', {
+            method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: 'integration-web-password' }),
+        });
+        assert.equal((await login('http://example.test')).status, 403);
+        const signedIn = await login(base);
+        assert.equal(signedIn.status, 204);
+        const sessionCookie = signedIn.headers.get('set-cookie');
+        assert.match(sessionCookie, /HttpOnly/i);
+        assert.match(sessionCookie, /SameSite=Strict/i);
+        const Cookie = sessionCookie.split(';')[0];
+        assert.equal((await fetch(base + '/api/monitors', { headers: { Cookie } })).status, 200);
+        assert.equal((await fetch(base + '/api/wol-client/pcs', { headers: { Cookie } })).status, 200);
+        assert.equal((await fetch(base + '/api/monitors', { method: 'POST', headers: { Cookie, Origin: 'http://example.test' } })).status, 401);
+        assert.equal((await sessionRequest('/logout', { method: 'POST', headers: { Cookie, Origin: base } })).status, 204);
+        assert.equal((await fetch(base + '/api/monitors', { headers: { Cookie } })).status, 401);
+
         for (const [path, method, body] of [['/discord', 'GET'], ['/discord', 'PUT', { token: 'secret' }], ['/discord', 'DELETE'], ['/discord/channels', 'GET'], ['/discord/test', 'POST']]) {
             assert.equal((await api(path, method, body, false)).status, 401);
         }

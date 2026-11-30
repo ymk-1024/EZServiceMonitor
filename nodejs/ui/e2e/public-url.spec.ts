@@ -1,9 +1,9 @@
+import { login } from './login';
 import { test, expect } from '@playwright/test';
 
 test('public URL can be saved in Settings, used for push issuance, restored and reset', async ({ page, request }) => {
   await page.goto('/app/?page=settings');
-  await page.getByLabel('管理 API キー', { exact: true }).fill('ui-integration-key');
-  await page.getByRole('button', { name: '接続する', exact: true }).click();
+  await login(page);
   const section = page.getByRole('region', { name: '公開 URL 設定' });
   await expect(section.getByText(/現在の公開 URL:/)).toContainText('http://127.0.0.1:3187');
   await section.getByLabel('公開ベース URL', { exact: true }).fill('https://public.example:8443/');
@@ -16,8 +16,6 @@ test('public URL can be saved in Settings, used for push issuance, restored and 
   expect(monitor.push_url).toMatch(/^https:\/\/public\.example:8443\/api\/push\//);
   await request.delete(`/api/monitors/${monitor.uuid}`, { headers });
   await page.reload();
-  await page.getByLabel('管理 API キー', { exact: true }).fill('ui-integration-key');
-  await page.getByRole('button', { name: '接続する', exact: true }).click();
   await expect(section.getByLabel('公開ベース URL', { exact: true })).toHaveValue('https://public.example:8443');
   await section.getByLabel('公開ベース URL', { exact: true }).fill('https://public.example/app/');
   await section.getByRole('button', { name: '公開 URL を保存', exact: true }).click();

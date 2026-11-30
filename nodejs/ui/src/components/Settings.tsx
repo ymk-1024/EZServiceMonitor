@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import styled from '@emotion/styled';
-import { Moon, Sun } from 'lucide-react';
+import { LogOut, Moon, Sun } from 'lucide-react';
+import { errorMessage } from '../api';
 import type { createApi } from '../api';
-import { Button, Field, Input, Notice, Panel, PanelHead } from '../styles';
+import { Button, Field, Notice, Panel, PanelHead } from '../styles';
 import DiscordSettings from './DiscordSettings';
 import IntegrationSettings from './IntegrationSettings';
 import PublicUrlSettings from './PublicUrlSettings';
@@ -10,25 +11,27 @@ import PublicUrlSettings from './PublicUrlSettings';
 const Sections = styled.div`display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; max-width: 900px;`;
 const Body = styled.div`padding: 24px; display: flex; flex-direction: column; gap: 18px; @media(max-width: 480px) { padding: 18px; }`;
 
-export default function Settings({ api, currentKey, onSaveKey, theme, onToggleTheme, autoRefresh, onAutoRefresh }: {
-  api: ReturnType<typeof createApi>; currentKey: string; onSaveKey: (key: string) => void;
+export default function Settings({ api, onLogout, theme, onToggleTheme, autoRefresh, onAutoRefresh }: {
+  api: ReturnType<typeof createApi>; onLogout: () => Promise<void>;
   theme: 'light' | 'dark'; onToggleTheme: () => void; autoRefresh: boolean; onAutoRefresh: () => void;
 }) {
-  const [key, setKey] = useState(currentKey);
-  const [saved, setSaved] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+
+  async function logout() {
+    setLoggingOut(true);
+    setLogoutError('');
+    try { await onLogout(); }
+    catch (error) { setLogoutError(errorMessage(error)); setLoggingOut(false); }
+  }
   const [publicBaseUrl, setPublicBaseUrl] = useState('');
   return <Sections>
-    <Panel aria-label="接続設定" id="connection-settings">
-      <PanelHead><div><h2>接続設定</h2><p>監視管理・Discord Bot 設定に使用する接続情報です。</p></div></PanelHead>
-      <form onSubmit={event => { event.preventDefault(); onSaveKey(key.trim()); setSaved(true); }}>
-        <Body>
-          <Field>管理 API キー<Input aria-label="管理 API キー" type="password" autoComplete="off" value={key} onChange={event => { setKey(event.target.value); setSaved(false); }} placeholder="API キーを入力" />
-            <small>管理キー未設定のサーバーには、空欄でローカル接続できます。</small>
-          </Field>
-          <div><Button primary type="submit">接続する</Button></div>
-          {saved && <Notice role="status">接続設定を適用しました。</Notice>}
-        </Body>
-      </form>
+    <Panel aria-label="ログイン状態">
+      <PanelHead><h2>ログイン状態</h2></PanelHead>
+      <Body>
+        <div><Button type="button" onClick={() => void logout()} disabled={loggingOut}><LogOut />ログアウト</Button></div>
+        {logoutError && <Notice bad role="alert">{logoutError}</Notice>}
+      </Body>
     </Panel>
     <PublicUrlSettings api={api} onChange={setPublicBaseUrl} />
     <Panel aria-label="表示設定">
@@ -38,7 +41,7 @@ export default function Settings({ api, currentKey, onSaveKey, theme, onToggleTh
         <label style={{ display: 'flex', alignItems: 'center', gap: 10 }}><input type="checkbox" checked={autoRefresh} onChange={onAutoRefresh} />監視データを自動更新する</label>
       </Body>
     </Panel>
-    <DiscordSettings api={api} onConnection={() => { document.getElementById('connection-settings')?.scrollIntoView({ block: 'start' }); document.querySelector<HTMLInputElement>('#connection-settings input')?.focus(); }} />
+    <DiscordSettings api={api} />
     <IntegrationSettings api={api} publicBaseUrl={publicBaseUrl} />
   </Sections>;
 }

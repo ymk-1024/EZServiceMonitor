@@ -4,10 +4,11 @@ import Settings from './components/Settings';
 import { useTheme } from './theme';
 import { setUrlValues, useUrlBoolean, useUrlState } from './navigation';
 import Dashboard from './components/Dashboard';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import styled from '@emotion/styled';
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ArrowUpRight, Check, ChevronRight, CircleCheck, Clock3, KeyRound, LayoutDashboard, Pause, Plus, Power, Radio, RefreshCw, Search, Server, Settings2, ShieldAlert, X } from 'lucide-react';
-import { createApi, errorMessage } from './api';
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ArrowUpRight, Check, ChevronRight, CircleCheck, Clock3, LayoutDashboard, Pause, Plus, Power, Radio, RefreshCw, Search, Server, Settings2, ShieldAlert, X } from 'lucide-react';
+import { errorMessage } from './api';
+import type { createApi } from './api';
 import type { CheckResult, Incident, Monitor, MonitorInput } from './types';
 import { Badge, Button, Empty, IconButton, Input, Mono, Notice, Panel, PanelHead, Select, Table, TableWrap, color } from './styles';
 import { ConfirmDialog, MonitorForm, PushUrlDialog } from './components/Dialogs';
@@ -91,10 +92,8 @@ const Toast = styled.div<{ bad: boolean }>`
   > svg { width: 16px; height: 16px; color: ${p => p.bad ? color.red : color.green}; flex-shrink: 0; }
 `;
 
-export default function App() {
+export default function App({ api, onLogout }: { api: ReturnType<typeof createApi>; onLogout: () => Promise<void> }) {
   const [theme, toggleTheme] = useTheme();
-  const [key, setKey] = useState('');
-  const api = useMemo(() => createApi(key), [key]);
   const [page, setPage] = useUrlState<'dashboard' | 'monitors' | 'incidents' | 'settings' | 'vulnerabilities' | 'wolClient'>('page', 'dashboard', ['dashboard', 'monitors', 'incidents', 'settings', 'vulnerabilities', 'wolClient']);
   const showMonitorActions = page === 'dashboard' || page === 'monitors' || page === 'incidents';
   const [monitors, setMonitors] = useState<Monitor[]>([]);
@@ -270,7 +269,7 @@ export default function App() {
       <Topbar><div style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 11 }}><span style={{ color: color.muted }}>ワークスペース</span><ChevronRight size={12} /><span>{page === 'wolClient' ? 'wolClient' : page === 'vulnerabilities' ? '脆弱性監視' : page === 'dashboard' ? 'ダッシュボード' : page === 'monitors' ? '監視管理' : page === 'settings' ? '設定' : 'インシデント'}</span></div></Topbar>
       <Main>
         <PageHeading><div><h1>{page === 'wolClient' ? 'wolClient' : page === 'dashboard' ? '監視ダッシュボード' : page === 'monitors' ? '監視管理' : page === 'settings' ? '設定' : 'インシデント'}</h1></div>{showMonitorActions && <div style={{ display: 'flex', gap: 9 }}><IconButton aria-label="最新の状態に更新" title="最新の状態に更新" onClick={() => setEpoch(n => n + 1)} disabled={loading}><RefreshCw /></IconButton><Button primary onClick={() => setEditor('new')}><Plus />監視を追加</Button></div>}</PageHeading>
-        {loadError && page !== 'settings' && page !== 'wolClient' && <div style={{ marginBottom: 20 }}><Notice bad role="alert"><AlertTriangle /><div>{loadError}{updated && <div>最終取得時点のデータを表示しています。</div>}<Button compact style={{ marginTop: 8 }} onClick={() => setPage('settings')}>接続設定を開く</Button></div></Notice></div>}
+        {loadError && page !== 'settings' && page !== 'wolClient' && <div style={{ marginBottom: 20 }}><Notice bad role="alert"><AlertTriangle /><div>{loadError}{updated && <div>最終取得時点のデータを表示しています。</div>}</div></Notice></div>}
         {(page === 'monitors' || page === 'incidents') && <Stats>
           <Stat><div>すべての監視<Server /></div><strong>{updated ? monitors.length : '—'}</strong><p>Pull {monitors.filter(m => m.check_type === 'pull').length} / Push {monitors.filter(m => m.check_type === 'push').length}</p></Stat>
           <Stat accent="#71a887"><div>正常に稼働<CircleCheck /></div><strong>{updated ? counts.up : '—'}</strong></Stat>
@@ -278,11 +277,11 @@ export default function App() {
           <Stat accent={counts.down ? '#d26f5f' : '#b3bba9'}><div>障害を検知<ShieldAlert /></div><strong>{updated ? counts.down : '—'}</strong></Stat>
           <Stat accent="#b1ac8c"><div>停止中 / 確認待ち<Clock3 /></div><strong>{updated ? counts.paused + counts.unknown : '—'}</strong><p>停止 {counts.paused} / 初回確認待ち {counts.unknown}</p></Stat>
         </Stats>}
-        {page === 'wolClient' ? <WolClient api={api} /> : page === 'vulnerabilities' ? <Vulnerabilities api={api} /> : page === 'settings' ? <Settings api={api} currentKey={key} onSaveKey={value => { setKey(value); setEpoch(n => n + 1); }} theme={theme} onToggleTheme={toggleTheme} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} /> : page === 'dashboard' ? <Dashboard monitors={monitors} api={api} epoch={epoch} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} ready={!!updated && !loadError} onManage={id => { if (id) setSelectedId(id); setPage('monitors'); }} /> : page === 'monitors' ? <Columns>
+        {page === 'wolClient' ? <WolClient api={api} /> : page === 'vulnerabilities' ? <Vulnerabilities api={api} /> : page === 'settings' ? <Settings api={api} onLogout={onLogout} theme={theme} onToggleTheme={toggleTheme} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} /> : page === 'dashboard' ? <Dashboard monitors={monitors} api={api} epoch={epoch} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} ready={!!updated && !loadError} onManage={id => { if (id) setSelectedId(id); setPage('monitors'); }} /> : page === 'monitors' ? <Columns>
           <Panel>
             <PanelHead><div><h2>監視一覧 <span style={{ color: color.muted, fontSize: 11, marginLeft: 6 }}>{monitors.length}</span></h2></div><Button compact aria-pressed={autoRefresh} onClick={() => setAutoRefresh(v => !v)}>{autoRefresh ? <Radio /> : <Pause />}{autoRefresh ? '自動更新中' : '自動更新オフ'}</Button></PanelHead>
             <Toolbar><label><Search /><Input aria-label="監視を検索" value={query} onChange={e => setQuery(e.target.value)} placeholder="監視名・URL で検索" /></label><FilterTabs aria-label="監視タイプで絞り込み">{(['all', 'pull', 'push'] as const).map(value => <button key={value} onClick={() => setKind(value)} aria-pressed={kind === value}>{value === 'all' ? 'すべて' : value.toUpperCase()}</button>)}</FilterTabs><Select aria-label="状態で絞り込み" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}><option value="all">すべての状態</option><option value="up">正常</option><option value="warning">警告</option><option value="down">障害</option><option value="unknown">確認待ち</option><option value="paused">停止中</option></Select></Toolbar>
-            {!updated && loading ? <Empty><RefreshCw /><h3>監視を読み込んでいます</h3></Empty> : !monitors.length ? <Empty><Server /><h3>{loadError ? '接続を確認してください' : '最初の監視を追加しましょう'}</h3><Button primary onClick={() => loadError ? setPage('settings') : setEditor('new')}>{loadError ? <KeyRound /> : <Plus />}{loadError ? '接続設定' : '監視を追加'}</Button></Empty>
+            {!updated && loading ? <Empty><RefreshCw /><h3>監視を読み込んでいます</h3></Empty> : !monitors.length ? <Empty><Server /><h3>{loadError ? '接続を確認してください' : '最初の監視を追加しましょう'}</h3><Button primary onClick={() => loadError ? setEpoch(n => n + 1) : setEditor('new')}>{loadError ? <RefreshCw /> : <Plus />}{loadError ? '再試行' : '監視を追加'}</Button></Empty>
               : !visible.length ? <Empty><Search /><h3>条件に一致する監視がありません</h3><Button compact onClick={() => { setQuery(''); setKind('all'); setFilterStatus('all'); }}>絞り込みを解除</Button></Empty>
               : <TableWrap><MonitorTable aria-label="監視一覧"><thead><tr><th>サービス / 監視方式</th><th>状態</th><th>応答時間</th><th aria-label="詳細" /></tr></thead><tbody>{visible.map(monitor => <MonitorRow key={monitor.uuid} selected={monitor.uuid === selectedId}>
                 <td><RowTitle onClick={() => setSelectedId(monitor.uuid)} aria-label={`${monitor.name}の詳細`} aria-pressed={monitor.uuid === selectedId}><span>{monitor.check_type === 'pull' ? <ArrowDownToLine /> : <ArrowUpFromLine />}</span><span><strong>{monitor.name}</strong><small>{monitor.check_type.toUpperCase()} · {monitor.interval}s</small></span></RowTitle></td>

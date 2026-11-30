@@ -1,27 +1,17 @@
-import { test, expect, type Page } from '@playwright/test';
+import { login } from './login';
+import { test, expect } from '@playwright/test';
 
-
-async function connect(page: Page, key: string) {
-  const previous = new URL(page.url()).searchParams.get('page') || 'dashboard';
-  await page.getByRole('button', { name: '接続設定を開く' }).click();
-  await expect(page.getByRole('heading', { name: '設定', exact: true })).toBeVisible();
-  await page.getByLabel('管理 API キー', { exact: true }).fill(key);
-  await page.getByRole('button', { name: '接続する', exact: true }).click();
-  await page.getByRole('button', { name: previous === 'monitors' ? '監視管理' : previous === 'incidents' ? 'インシデント' : '監視ダッシュボード', exact: true }).click();
-}
 
 const auth = { Authorization: 'Bearer ui-integration-key' };
 
-test('管理キーで接続し pull/push の登録・履歴・編集・停止・削除を操作できる', async ({ page, request }) => {
+test('ログインし pull/push の登録・履歴・編集・停止・削除を操作できる', async ({ page, request }) => {
   const browserErrors: string[] = [];
   page.on('pageerror', error => browserErrors.push(error.message));
   await page.goto('/app/');
+  await login(page, 'wrong-password');
+  await expect(page.getByRole('alert')).toContainText('パスワードが正しくありません');
+  await login(page);
   await page.getByRole('button', { name: '監視管理', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '監視管理', exact: true })).toBeVisible();
-  await expect(page.getByText('API キーを確認してください。接続設定から入力できます。')).toBeVisible();
-  await connect(page, 'wrong-key');
-  await expect(page.getByText('API キーを確認してください。接続設定から入力できます。')).toBeVisible();
-  await connect(page, 'ui-integration-key');
   await expect(page.getByRole('heading', { name: '最初の監視を追加しましょう' })).toBeVisible();
   await page.getByRole('button', { name: '監視を追加', exact: true }).first().click();
   let form = page.getByRole('dialog');
@@ -125,8 +115,8 @@ test('デスクトップとスマートフォンで状態を表示できる', as
     if (body.name === 'Daily backup') await request.post(monitor.push_url, { data: { status: 'down', message: 'Scheduled job failed' } });
   }
   await page.goto('/app/');
+  await login(page);
   await page.getByRole('button', { name: '監視管理', exact: true }).click();
-  await connect(page, 'ui-integration-key');
   await expect(page.getByRole('button', { name: 'Production APIの詳細' })).toBeVisible();
   await expect.poll(async () => {
     const response = await request.get('/api/monitors', { headers: auth });
@@ -156,8 +146,8 @@ test('デスクトップとスマートフォンで状態を表示できる', as
 
 test('JSON の項目と型を選び、手動実行で値とグラフを表示できる', async ({ page }) => {
   await page.goto('/app/');
+  await login(page);
   await page.getByRole('button', { name: '監視管理', exact: true }).click();
-  await connect(page, 'ui-integration-key');
   await page.getByRole('button', { name: '監視を追加', exact: true }).first().click();
   const form = page.getByRole('dialog');
   await form.getByLabel('監視名', { exact: true }).fill('JSON metrics');
@@ -191,8 +181,8 @@ test('カードを配置・サイズ変更して保存し、管理画面と切�
   const monitor = await response.json();
   expect((await request.post(`/api/monitors/${monitor.uuid}/run`, { headers: auth })).status()).toBe(200);
   await page.goto('/app/');
+  await login(page);
   await expect(page.getByRole('heading', { name: '監視ダッシュボード' })).toBeVisible();
-  await connect(page, 'ui-integration-key');
   await expect(page.getByRole('button', { name: 'カードを追加', exact: true })).toBeEnabled();
   async function add(kind: string, field?: string) {
     await page.getByRole('button', { name: 'カードを追加', exact: true }).click();
@@ -233,14 +223,15 @@ test('カードを配置・サイズ変更して保存し、管理画面と切�
   await page.screenshot({ path: testInfo.outputPath('card-dashboard.png'), fullPage: true });
   await page.reload();
   await expect(page.getByRole('region', { name: 'カードダッシュボード' })).toBeVisible();
-  await connect(page, 'ui-integration-key');
   await expect(status).toHaveCSS('grid-row-start', '5');
   await expect(status).toHaveCSS('grid-column-end', 'span 5');
   await expect(uptime.getByRole('img', { name: '直近1回の監視結果', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '配置を編集', exact: true }).click();
   await status.getByRole('button', { name: '監視管理で開く', exact: true }).click();
   await expect(page.getByRole('heading', { name: '監視管理', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '監視の詳細' }).getByRole('heading', { name: 'カード用 API' })).toBeVisible();
   await page.getByRole('button', { name: '監視ダッシュボード', exact: true }).click();
+  await page.getByRole('button', { name: '配置を完了', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.getByLabel('$["name"] の文字列', { exact: true })).toHaveText('worker');
@@ -254,8 +245,8 @@ test('カードを配置・サイズ変更して保存し、管理画面と切�
 
 test('監視ごとの警告・障害しきい値を設定し、警告を絞り込める', async ({ page, request }) => {
   await page.goto('/app/');
+  await login(page);
   await page.getByRole('button', { name: '監視管理', exact: true }).click();
-  await connect(page, 'ui-integration-key');
   await page.getByRole('button', { name: '監視を追加', exact: true }).first().click();
   const form = page.getByRole('dialog');
   await form.getByRole('button', { name: '↑ Push 監視', exact: true }).click();
@@ -309,7 +300,7 @@ test('同種の数値・稼働記録・応答時間グラフを同じカード�
     await request.post(`/api/monitors/${monitor.uuid}/run`, { headers: auth });
   }
   await page.goto('/app/');
-  await connect(page, 'ui-integration-key');
+  await login(page);
   async function add(monitorId: string, kind: string, extra: string) {
     await page.getByRole('button', { name: 'カードを追加', exact: true }).click();
     const dialog = page.getByRole('dialog');
@@ -337,7 +328,6 @@ test('同種の数値・稼働記録・応答時間グラフを同じカード�
   await page.getByRole('button', { name: '配置を完了', exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath('grouped-graphs.png'), fullPage: true });
   await page.reload();
-  await connect(page, 'ui-integration-key');
   await expect(numeric.getByRole('img', { name: '2系列の数値グラフ', exact: true })).toBeVisible();
   await expect(numeric.locator('svg g[aria-label="比較 A / メモリ"]')).toHaveCount(1);
   await expect(uptime.getByRole('img', { name: '直近2回の監視結果', exact: true })).toHaveCount(2);
@@ -346,8 +336,8 @@ test('同種の数値・稼働記録・応答時間グラフを同じカード�
 
 test('Pull の応答時間しきい値を設定し、HTTP 成功でも警告にできる', async ({ page, request }) => {
   await page.goto('/app/');
+  await login(page);
   await page.getByRole('button', { name: '監視管理', exact: true }).click();
-  await connect(page, 'ui-integration-key');
   await page.getByRole('button', { name: '監視を追加', exact: true }).first().click();
   const form = page.getByRole('dialog');
   await form.getByLabel('監視名', { exact: true }).fill('応答遅延の警告');
@@ -378,7 +368,7 @@ test('URL から画面を復元し、戻る・進むでタブやダイアログ�
   const created = await request.post('/api/monitors', { headers: auth, data: { name: '履歴ナビゲーション', check_type: 'push', interval: 86400 } });
   const monitor = await created.json();
   await page.goto(`/app/?page=monitors&monitor=${monitor.uuid}&tab=settings&type=push&q=履歴`);
-  await connect(page, 'ui-integration-key');
+  await login(page);
   const detail = page.getByRole('region', { name: '監視の詳細' });
   await expect(detail.getByRole('heading', { name: '履歴ナビゲーション' })).toBeVisible();
   await expect(detail.getByRole('tab', { name: '設定', exact: true })).toHaveAttribute('aria-selected', 'true');

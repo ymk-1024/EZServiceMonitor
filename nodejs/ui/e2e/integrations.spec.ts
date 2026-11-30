@@ -1,11 +1,11 @@
+import { login } from './login';
 import { test, expect } from '@playwright/test';
 
 test('issue a read-only key in Settings, read monitor data and revoke access', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/app/?page=settings');
-  await page.getByLabel('管理 API キー', { exact: true }).fill('ui-integration-key');
-  await page.getByRole('button', { name: '接続する', exact: true }).click();
+  await login(page);
   const settings = page.getByRole('region', { name: '外部連携 API 設定' });
   await expect(settings.getByText('発行済みのキーはありません。')).toBeVisible();
   await settings.getByLabel('キーの名前', { exact: true }).fill('External Dashboard');
@@ -28,8 +28,6 @@ test('issue a read-only key in Settings, read monitor data and revoke access', a
   await expect(settings.getByText('失効済み', { exact: true })).toBeVisible();
   expect((await request.get('/api/v1/summary', { headers: { Authorization: `Bearer ${token}` } })).status()).toBe(401);
   await page.reload();
-  await page.getByLabel('管理 API キー', { exact: true }).fill('ui-integration-key');
-  await page.getByRole('button', { name: '接続する', exact: true }).click();
   await expect(settings.getByRole('table')).toContainText('External Dashboard');
   await expect(settings.getByLabel('発行した読み取り専用キー', { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);

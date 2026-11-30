@@ -3,7 +3,7 @@ import { initializeTheme } from './theme';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Global, css } from '@emotion/react';
-import App from './App';
+import WebLogin from './components/WebLogin';
 
 initializeTheme();
 
@@ -20,6 +20,6 @@ createRoot(document.getElementById('root')!).render(
       ::-webkit-scrollbar { width: 7px; height: 7px; } ::-webkit-scrollbar-thumb { background: var(--shade-37); border-radius: 8px; }
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
     `} />
-    <App />
+    <WebLogin />
   </StrictMode>,
 );

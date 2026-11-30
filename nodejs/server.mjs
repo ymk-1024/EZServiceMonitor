@@ -1,5 +1,6 @@
 import express from 'express';
 import helmet from 'helmet';
+import { createWebSession } from './src/router/webSession.mjs';
 import dotenv from "dotenv";
 import cookieParser from 'cookie-parser';
 import routes from "./src/router/index.mjs"
@@ -44,9 +45,9 @@ const publicUrls = createPublicUrlService(db, {
     defaultUrl: () => `http://localhost:${server.address().port}`,
 });
 
-app.use('/api/vulnerabilities', createVulnerabilityRouter(vulnerabilities, { apiKey: process.env.MONITOR_API_KEY }));
-app.use(express.json());
+const webSession = createWebSession(process.env.WEB_UI_PASSWORD);
 app.use(cookieParser());
+app.use('/api', webSession.authenticate);
 
 app.use(helmet({
     // The management UI is also served over plain HTTP on LAN addresses.
@@ -54,6 +55,10 @@ app.use(helmet({
     crossOriginOpenerPolicy: false,
     originAgentCluster: false,
 }));
+
+app.use('/api/web-session', webSession.router);
+app.use('/api/vulnerabilities', createVulnerabilityRouter(vulnerabilities, { apiKey: process.env.MONITOR_API_KEY }));
+app.use(express.json());
 
 const uiDirectory = fileURLToPath(new URL('./dist/ui/', import.meta.url));
 app.use('/app', express.static(uiDirectory));

@@ -1,9 +1,9 @@
+import { login } from './login';
 import { test, expect } from '@playwright/test';
 
 test('register another service manifest and show unresolved dependencies', async ({ page }) => {
   await page.goto('/app/?page=settings');
-  await page.getByLabel('管理 API キー', { exact: true }).fill('ui-integration-key');
-  await page.getByRole('button', { name: '接続する', exact: true }).click();
+  await login(page);
   await page.getByRole('button', { name: '脆弱性監視', exact: true }).click();
   await page.getByLabel('脆弱性監視の登録名').fill('外部決済サービス');
   await page.getByLabel('依存関係ファイル').setInputFiles({ name: 'package.json', mimeType: 'application/json', buffer: Buffer.from('{"dependencies":{"express":"^5.0.0"}}') });
@@ -38,6 +38,7 @@ for (const os of [
       return route.fulfill({ status: 201, json: project });
     });
     await page.goto('/app/?page=vulnerabilities');
+    await login(page);
     const form = page.getByRole('region', { name: 'OSを手動登録', exact: true });
     await form.getByLabel('OS監視の登録名').fill('別サービス 本番OS');
     await form.getByLabel('OS名', { exact: true }).fill(os.name);

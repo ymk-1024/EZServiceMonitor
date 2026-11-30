@@ -9,7 +9,7 @@ interface BotStatus {
 }
 interface Channel { id: string; name: string }
 
-export default function DiscordSettings({ api, onConnection }: { api: ReturnType<typeof createApi>; onConnection: () => void }) {
+export default function DiscordSettings({ api }: { api: ReturnType<typeof createApi> }) {
   const [status, setStatus] = useState<BotStatus | null>(null);
   const [token, setToken] = useState('');
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -52,7 +52,6 @@ export default function DiscordSettings({ api, onConnection }: { api: ReturnType
       {message && <Notice role="status">{message}</Notice>}
       {loading ? <p>設定を読み込み中…</p> : status && <Notice>接続状態: {status.connected ? `接続済み (${status.botName})` : status.busy ? '接続中…' : status.configured ? '未接続（設定保存済み）' : '未設定'}</Notice>}
       {status?.error && <Notice bad role="alert">{status.error}</Notice>}
-      {!status && !loading && <Button onClick={onConnection}>接続設定を開く</Button>}
       <form onSubmit={e => { e.preventDefault(); void perform(async () => {
         const next = await api<BotStatus>('/discord', { method: 'PUT', body: { token: token.trim() } });
         setStatus(next); setToken(''); setChannelId(''); setChannels([]);

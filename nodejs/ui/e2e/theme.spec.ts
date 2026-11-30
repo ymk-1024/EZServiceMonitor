@@ -1,8 +1,10 @@
+import { login } from './login';
 import { test, expect } from '@playwright/test';
 
 test('OS のテーマに追従し、手動の切り替えを再読み込み後も保持する', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/app/');
+  await login(page);
   const root = page.locator('html');
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
@@ -11,7 +13,7 @@ test('OS のテーマに追従し、手動の切り替えを再読み込み後�
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(root).toHaveAttribute('data-theme', 'light');
   await page.getByRole('button', { name: '設定', exact: true }).click();
-  await expect(page.getByRole('region', { name: '接続設定' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'ログイン状態' })).toBeVisible();
   await expect(page.getByRole('region', { name: '表示設定' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Discord Bot 設定' })).toBeVisible();
   await expect(page.getByRole('button', { name: '設定', exact: true })).toHaveAttribute('aria-current', 'page');

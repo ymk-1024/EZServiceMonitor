@@ -1,3 +1,4 @@
+import { login } from './login';
 import { test, expect } from '@playwright/test';
 
 test('数値をタコメータ表示し、範囲と表示方法を保存できる', async ({ page, request }) => {
@@ -9,9 +10,8 @@ test('数値をタコメータ表示し、範囲と表示方法を保存でき�
   const monitor = await created.json();
   expect((await request.post(monitor.push_url, { data: { status: 'up', cpu: 42.5 } })).ok()).toBeTruthy();
   await page.goto('/app/');
+  await login(page);
   await page.getByRole('button', { name: '設定', exact: true }).click();
-  await page.getByLabel('管理 API キー', { exact: true }).fill('ui-integration-key');
-  await page.getByRole('button', { name: '接続する', exact: true }).click();
   await page.getByRole('button', { name: '監視ダッシュボード', exact: true }).click();
   await page.getByRole('button', { name: 'カードを追加', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -26,8 +26,6 @@ test('数値をタコメータ表示し、範囲と表示方法を保存でき�
   await expect(gauge).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: '設定', exact: true }).click();
-  await page.getByLabel('管理 API キー', { exact: true }).fill('ui-integration-key');
-  await page.getByRole('button', { name: '接続する', exact: true }).click();
   await page.getByRole('button', { name: '監視ダッシュボード', exact: true }).click();
   await expect(gauge).toBeVisible();
   const needle = gauge.locator('line').last();

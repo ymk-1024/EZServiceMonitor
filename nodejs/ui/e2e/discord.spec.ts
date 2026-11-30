@@ -1,3 +1,4 @@
+import { login } from './login';
 import { test, expect } from '@playwright/test';
 
 test('Discord settings connect, select channel, test notification and delete without exposing token', async ({ page }, testInfo) => {
@@ -22,6 +23,7 @@ test('Discord settings connect, select channel, test notification and delete wit
   });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/app/');
+  await login(page);
   await page.getByRole('button', { name: '設定', exact: true }).click();
   const dialog = page.getByRole('region', { name: 'Discord Bot 設定' });
   await expect(dialog.getByText('接続状態: 未設定')).toBeVisible();
@@ -50,11 +52,14 @@ test('Discord settings connect, select channel, test notification and delete wit
   expect(errors).toEqual([]);
 });
 
-test('Discord settings show management authentication errors and open connection settings', async ({ page }) => {
+test('ログアウトすると管理画面が閉じ、ログイン画面に戻る', async ({ page, request }) => {
   await page.goto('/app/?discord=1');
-  const dialog = page.getByRole('region', { name: 'Discord Bot 設定' });
-  await expect(dialog.getByRole('alert')).toContainText('API キーを確認してください');
-  await dialog.getByRole('button', { name: '接続設定を開く' }).click();
-  await expect(page.getByLabel('管理 API キー', { exact: true })).toBeFocused();
-  await expect(page).toHaveURL(/page=settings/);
+  await expect(page.getByRole('heading', { name: 'EZ Monitor にログイン' })).toBeVisible();
+  await login(page);
+  await expect(page.getByRole('region', { name: 'Discord Bot 設定' })).toBeVisible();
+  await page.getByRole('button', { name: 'ログアウト', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'EZ Monitor にログイン' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'EZ Monitor にログイン' })).toBeVisible();
+  expect((await request.get('/api/monitors')).status()).toBe(401);
 });

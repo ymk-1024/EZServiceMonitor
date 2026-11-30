@@ -6,6 +6,7 @@ const directory = mkdtempSync(join(tmpdir(), 'ez-ui-'));
 process.env.SQLITE_PATH = join(directory, 'ui-test.sqlite');
 process.env.NODE_PORT = '3187';
 process.env.MONITOR_API_KEY = 'ui-integration-key';
+process.env.WEB_UI_PASSWORD = 'ui-test-password';
 process.env.PUBLIC_BASE_URL = 'http://127.0.0.1:3187';
 process.on('exit', () => {
   try { rmSync(directory, { recursive: true, force: true }); } catch { /* The OS may still be releasing a file handle. */ }
