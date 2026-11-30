@@ -16,6 +16,9 @@ import { createMonitorReadService } from './src/service/monitorReadService.mjs';
 import { createIntegrationKeyRouter, createMonitorReadRouter } from './src/router/integrations.mjs';
 import { createPublicUrlService } from './src/service/publicUrlService.mjs';
 import { createServerSettingsRouter } from './src/router/serverSettings.mjs';
+import { createVulnerabilityService } from './src/service/vulnerabilityService.mjs';
+import { createVulnerabilityRouter } from './src/router/vulnerabilities.mjs';
+import { createWolClientRouter } from './src/router/wolClient.mjs';
 
 dotenv.config();
 
@@ -33,6 +36,7 @@ const app = express();
 const monitors = createMonitorService(db);
 const integrationKeys = createIntegrationKeyService(db);
 const discord = createDiscordBotService(db, monitors, { vault: createTokenVault(`${databasePath}.discord-key`) });
+const vulnerabilities = createVulnerabilityService(db, { notify: content => discord.notifyVulnerability(content) });
 
 const PORT = process.env.NODE_PORT || 3000;
 const publicUrls = createPublicUrlService(db, {
@@ -40,6 +44,7 @@ const publicUrls = createPublicUrlService(db, {
     defaultUrl: () => `http://localhost:${server.address().port}`,
 });
 
+app.use('/api/vulnerabilities', createVulnerabilityRouter(vulnerabilities, { apiKey: process.env.MONITOR_API_KEY }));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -55,6 +60,7 @@ app.use('/health', healthRoutes);
 
 app.use("/api", routes);
 app.use('/api/server-settings', createServerSettingsRouter(publicUrls, { apiKey: process.env.MONITOR_API_KEY }));
+app.use('/api/wol-client', createWolClientRouter(db, { apiKey: process.env.MONITOR_API_KEY }));
 app.use('/api/integration-keys', createIntegrationKeyRouter(integrationKeys, { apiKey: process.env.MONITOR_API_KEY }));
 app.use('/api/v1', createMonitorReadRouter(createMonitorReadService(db, monitors), integrationKeys));
 app.use('/api/discord', createDiscordRouter(discord, { apiKey: process.env.MONITOR_API_KEY }));
@@ -71,6 +77,7 @@ app.use((error, req, res, next) => {
 const server = app.listen(PORT, "::", () => {
     monitors.start();
     void discord.start();
+    vulnerabilities.start();
     const red = '\u001b[31m';
     const reset = '\u001b[0m';
     console.log(red + 'ちゃんとデバッグしましたか...？？？' + reset)
@@ -87,7 +94,7 @@ let shuttingDown = false;
 const shutdown = () => {
     if (shuttingDown) return;
     shuttingDown = true;
-    const stopped = Promise.all([monitors.stop(), discord.stop()]);
+    const stopped = Promise.all([monitors.stop(), vulnerabilities.stop()]).then(() => discord.stop());
     server.close(async () => {
         await stopped;
         db.close();

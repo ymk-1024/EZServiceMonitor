@@ -92,6 +92,28 @@ $env:NODE_PORT = "3001"
 npm start
 ```
 
+## Windows 用ランタイム同梱版
+
+Windows のビルド環境で `nodejs/` から `npm ci`、`npm run package:windows` を実行します。
+ビルドに使った Node.js と同じアーキテクチャの配布フォルダーが `dist/EZServiceMonitor-win-<arch>-*/` に作られます。
+ビルド時に Node.js のライセンスを公式リポジトリから取得します。
+
+配布先へフォルダー全体をコピーし、`start.cmd` を実行してください。配布先で Node.js や npm のインストールは不要です。
+起動後はブラウザーで **http://localhost:3000/app/** を開きます。
+既定では配布フォルダー内の `data/` に SQLite データが作成されます。設定する場合は同じフォルダーに `.env` を置いてください。
+
+## Linux 用ランタイム同梱版
+
+配布先と同じ CPU アーキテクチャと互換性のある Linux 環境で、`nodejs/` から
+`npm ci --ignore-scripts`、`npm run package:linux` を実行します。ビルドに使った Node.js と
+Linux 用 SQLite ネイティブモジュールを含むフォルダーが `dist/EZServiceMonitor-linux-<arch>-*/` に作られます。
+ビルド環境が glibc ベースの場合は、対応する glibc ベースの Linux に配布してください。
+
+実行権限を保持してフォルダー全体をコピーし、配布先で `./start.sh` を実行します。
+配布先で Node.js や npm のインストールは不要です。
+管理画面は **http://localhost:3000/app/** です。既定では配布フォルダーの `data/` に SQLite データが作成されます。
+設定する場合は配布フォルダーに `.env` を置いてください。
+
 ## 疎通確認
 
 ```powershell

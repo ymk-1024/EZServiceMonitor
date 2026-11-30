@@ -8,6 +8,8 @@
     "dev": "node server.mjs",
     "dev:ui": "vite --config vite.config.mts",
     "build:ui": "npm run typecheck && vite build --config vite.config.mts",
+    "package:windows": "npm run build:ui && node scripts/package-portable.mjs win32",
+    "package:linux": "npm run build:ui && node scripts/package-portable.mjs linux",
     "typecheck": "tsc --noEmit -p ui/tsconfig.json",
     "test:ui": "npm run build:ui && playwright test",
     "db:make": "node scripts/migrate.mjs create",
@@ -24,6 +26,7 @@
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
+    "@iarna/toml": "^2.2.5",
     "better-sqlite3": "^13.0.3",
     "cookie-parser": "^1.4.7",
     "discord.js": "^14.28.0",

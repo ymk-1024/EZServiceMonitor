@@ -6,15 +6,16 @@ import styled from '@emotion/styled';
 import { Grip, LayoutDashboard, Plus, Settings2, X, ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import type { CheckResult, JsonField, Monitor } from '../types';
 import { errorMessage } from '../api';
-import { Badge, Button, Empty, Field, IconButton, Muted, Notice, Panel, Select, color } from '../styles';
+import { Badge, Button, Empty, Field, Input, IconButton, Muted, Notice, Panel, Select, color } from '../styles';
 import { Dialog } from './Dialogs';
 import { dateTime, ResponseChart, UptimeHistory, statusLabel, tone } from './MonitorDetail';
-import JsonMetrics from './JsonMetrics';
+import JsonMetrics, { jsonValues } from './JsonMetrics';
+import Tachometer from './Tachometer';
 import { fieldLabel } from './JsonFields';
 
 type Source = { monitorId: string; field?: JsonField };
 const sourceKey = (source: Source) => JSON.stringify([source.monitorId, source.field?.path]);
-type Card = { extras?: Source[]; id: string; monitorId: string; kind: 'status' | 'response' | 'uptime' | 'json'; field?: JsonField; x: number; y: number; w: number; h: number };
+type Card = { display?: 'graph' | 'gauge'; gaugeMin?: number; gaugeMax?: number; extras?: Source[]; id: string; monitorId: string; kind: 'status' | 'response' | 'uptime' | 'json'; field?: JsonField; x: number; y: number; w: number; h: number };
 const storageKey = 'ez-monitor.dashboard.v1';
 const overlap = (a: Card, b: Card) => a.id !== b.id && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const fits = (card: Card, cards: Card[]) => !cards.some(other => overlap(card, other));
@@ -44,8 +45,7 @@ const Board = styled.div<{ editing: boolean }>`
 `;
 const Tile = styled(Panel)<{ cardHeight: number }>`
   display: flex; flex-direction: column; position: relative; overflow: hidden;
-  > header { display: flex; align-items: center; gap: 8px; padding: ${p => p.cardHeight === 1 ? '4px 10px' : '14px 16px'}; border-bottom: 1px solid ${color.line}; min-height: ${p => p.cardHeight === 1 ? '32px' : '64px'}; flex-shrink: 0; }
-  h2 { font-size: 13px; margin: 0; overflow-wrap: anywhere; } header small { display: block; color: ${color.muted}; margin-top: 5px; font-size: 10px; }
+  > [role=toolbar] { display: flex; align-items: center; justify-content: end; gap: 8px; padding: 4px 8px; flex-shrink: 0; }
   @media(max-width: 760px) { min-height: 80px; height: ${p => p.cardHeight * 96 - 16}px; flex-shrink: 0; }
 `;
 const Handle = styled(IconButton)`
@@ -64,6 +64,9 @@ export default function Dashboard({ monitors, api, epoch, autoRefresh, onAutoRef
   const [adding, setAdding] = useUrlBoolean('card-dialog');
   const [monitorId, setMonitorId] = useUrlState<string>('card-monitor', '');
   const [kind, setKind] = useUrlState<Card['kind']>('card-kind', 'status', ['status', 'uptime', 'response', 'json']);
+  const [display, setDisplay] = useUrlState<'graph' | 'gauge'>('card-display', 'graph', ['graph', 'gauge']);
+  const [gaugeMin, setGaugeMin] = useUrlState<string>('card-min', '0');
+  const [gaugeMax, setGaugeMax] = useUrlState<string>('card-max', '100');
   const [fieldIndex, setFieldIndex] = useUrlState<string>('card-field', '0');
   const [extraQuery, setExtraQuery] = useUrlState<string>('card-series', '');
   const extras: Source[] = (() => { try { const parsed = JSON.parse(extraQuery || '[]'); return Array.isArray(parsed) ? parsed.slice(0, 15).filter(source => source && typeof source.monitorId === 'string' && (!source.field || (Array.isArray(source.field.path) && source.field.path.every((key: unknown) => typeof key === 'string') && ['number', 'string', 'boolean'].includes(source.field.type)))) : []; } catch { return []; } })();
@@ -79,7 +82,10 @@ export default function Dashboard({ monitors, api, epoch, autoRefresh, onAutoRef
   const selected = monitors.find(m => m.uuid === monitorId);
   const fields = selected?.check_items.json_fields || [];
   const historyIds = [...new Set(cards.filter(c => c.kind !== 'status').flatMap(card => [card, ...(card.extras || [])]).filter(source => monitors.some(m => m.uuid === source.monitorId)).map(source => source.monitorId))].sort().join(',');
-  const canGroup = kind === 'uptime' || kind === 'response' || (kind === 'json' && fields[Number(fieldIndex)]?.type === 'number');
+  const numeric = kind === 'response' || (kind === 'json' && fields[Number(fieldIndex)]?.type === 'number');
+  const gauge = numeric && display === 'gauge';
+  const validRange = Number.isFinite(Number(gaugeMin)) && Number.isFinite(Number(gaugeMax)) && gaugeMin.trim() !== '' && gaugeMax.trim() !== '' && Number(gaugeMax) > Number(gaugeMin);
+  const canGroup = !gauge && (kind === 'uptime' || kind === 'response' || (kind === 'json' && fields[Number(fieldIndex)]?.type === 'number'));
   const baseKey = sourceKey({ monitorId, field: kind === 'json' ? fields[Number(fieldIndex)] : undefined });
   const options: Source[] = canGroup ? monitors.flatMap(monitor => kind === 'json'
     ? (monitor.check_items.json_fields || []).filter(field => field.type === 'number').map(field => ({ monitorId: monitor.uuid, field }))
@@ -100,7 +106,7 @@ export default function Dashboard({ monitors, api, epoch, autoRefresh, onAutoRef
     const controller = new AbortController();
     let pending = false;
     const ids = historyIds ? historyIds.split(',') : [];
-    setHistory({}); setErrors({});
+    setErrors({});
     async function load() {
       if (pending) return;
       pending = true; setLoading(true);
@@ -149,12 +155,14 @@ export default function Dashboard({ monitors, api, epoch, autoRefresh, onAutoRef
   }
   function add() {
     if (!selected || (!editingCard && cards.length >= 60) || (kind === 'json' && !fields[Number(fieldIndex)])) return;
+    if (gauge && !validRange) return;
+    const presentation = { display: gauge ? 'gauge' as const : 'graph' as const, gaugeMin: Number(gaugeMin), gaugeMax: Number(gaugeMax) };
     const grouped = canGroup ? extras.filter(source => options.some(option => sourceKey(option) === sourceKey(source))) : [];
     if (editingCard) {
-      setCards(current => current.map(card => card.id === editingCard ? { ...card, monitorId, kind, field: kind === 'json' ? fields[Number(fieldIndex)] : undefined, extras: grouped } : card));
+      setCards(current => current.map(card => card.id === editingCard ? { ...card, ...presentation, monitorId, kind, field: kind === 'json' ? fields[Number(fieldIndex)] : undefined, extras: grouped } : card));
       setAdding(false); return;
     }
-    const card: Card = { extras: grouped, id: crypto.randomUUID(), monitorId, kind, ...(kind === 'json' ? { field: fields[Number(fieldIndex)] } : {}), x: 0, y: 0, w: 4, h: kind === 'uptime' ? Math.min(12, 2 + grouped.length) : 4 };
+    const card: Card = { ...presentation, extras: grouped, id: crypto.randomUUID(), monitorId, kind, ...(kind === 'json' ? { field: fields[Number(fieldIndex)] } : {}), x: 0, y: 0, w: 4, h: kind === 'uptime' ? Math.min(12, 2 + grouped.length) : 4 };
     for (let y = 0; y <= 1000; y++) {
       for (let x = 0; x <= 8; x++) {
         card.x = x; card.y = y;
@@ -162,8 +170,9 @@ export default function Dashboard({ monitors, api, epoch, autoRefresh, onAutoRef
       }
     }
   }
-  function openAdd() { setMonitorId(monitors[0]?.uuid || ''); setKind('status'); setFieldIndex('0'); setExtras([]); setEditingCard(''); setAdding(true); }
+  function openAdd() { setDisplay('graph'); setGaugeMin('0'); setGaugeMax('100'); setMonitorId(monitors[0]?.uuid || ''); setKind('status'); setFieldIndex('0'); setExtras([]); setEditingCard(''); setAdding(true); }
   function editContent(card: Card) {
+    setDisplay(card.display || 'graph'); setGaugeMin(String(card.gaugeMin ?? 0)); setGaugeMax(String(card.gaugeMax ?? 100));
     setMonitorId(card.monitorId); setKind(card.kind);
     const index = monitors.find(monitor => monitor.uuid === card.monitorId)?.check_items.json_fields?.findIndex(field => JSON.stringify(field.path) === JSON.stringify(card.field?.path)) ?? 0;
     setFieldIndex(String(Math.max(0, index))); setExtras(card.extras || []); setEditingCard(card.id); setAdding(true);
@@ -182,26 +191,27 @@ export default function Dashboard({ monitors, api, epoch, autoRefresh, onAutoRef
         {cards.map(card => {
           const monitor = monitors.find(m => m.uuid === card.monitorId);
           const field = card.kind === 'json' ? monitor?.check_items.json_fields?.find(field => JSON.stringify(field.path) === JSON.stringify(card.field?.path)) || card.field : undefined;
-          const grouped = (card.extras?.length || 0) > 0;
+          const isGauge = card.display === 'gauge' && (card.kind === 'response' || (card.kind === 'json' && field?.type === 'number'));
+          const grouped = !isGauge && (card.extras?.length || 0) > 0;
           const title = grouped ? `${card.kind === 'uptime' ? '稼働の記録' : card.kind === 'response' ? '応答時間' : '数値グラフ'}（${1 + card.extras!.length}系列）` : field?.title?.trim() || monitor?.name || (ready ? '削除された監視' : '監視を取得中…');
-          const label = card.kind === 'status' ? '稼働状態' : card.kind === 'response' ? '応答時間' : card.kind === 'uptime' ? '稼働の記録' : `${fieldLabel(field!)} · ${card.field!.type === 'number' ? '数値グラフ' : card.field!.type === 'string' ? '文字列' : '真偽値'}`;
+          const label = card.kind === 'status' ? '稼働状態' : card.kind === 'response' ? (isGauge ? '応答時間 · タコメータ' : '応答時間') : card.kind === 'uptime' ? '稼働の記録' : `${fieldLabel(field!)} · ${card.field!.type === 'number' ? (isGauge ? 'タコメータ' : '数値グラフ') : card.field!.type === 'string' ? '文字列' : '真偽値'}`;
           const data = history[card.monitorId] || [];
           return <Tile cardHeight={card.h} key={card.id} aria-label={`${title} / ${label}`} data-card-id={card.id} style={{ order: card.y * 12 + card.x, gridColumn: `${card.x + 1} / span ${card.w}`, gridRow: `${card.y + 1} / span ${card.h}`, outline: moving === card.id ? '2px solid #cb7746' : undefined }}>
-            <header>
+            {editing && <div role="toolbar" aria-label={`${title} のカード操作`}>
               {editing && <Handle compact aria-label={`${title} のカードを移動`} title="ドラッグまたは矢印キーで移動" onPointerDown={event => start(event, card)} onPointerMove={move} onPointerUp={() => end()} onPointerCancel={() => end(true)} onLostPointerCapture={() => end()} onKeyDown={event => keyboard(event, card)}><Grip /></Handle>}
-              <div style={{ flex: 1, minWidth: 0 }}><h2>{title}</h2>{card.h > 1 && !(card.kind === 'json' && card.field?.type === 'string') && <small style={{ overflowWrap: 'anywhere' }}>{label}</small>}</div>
               {monitor && <IconButton compact aria-label="監視管理で開く" title="監視管理で開く" style={{ border: 0, background: 'transparent', color: color.muted, padding: 4, minWidth: 24, minHeight: 24 }} onClick={() => onManage(monitor.uuid)}><ArrowUpRight size={14} /></IconButton>}
               {editing && <IconButton compact aria-label={`${title} のカード内容を編集`} title="カード内容を編集" onClick={() => editContent(card)}><Settings2 /></IconButton>}
               {editing && <IconButton compact aria-label={`${title} のカードを削除`} onClick={() => setCards(current => current.filter(row => row.id !== card.id))}><X /></IconButton>}
-            </header>
+            </div>}
             <div style={{ padding: card.h === 1 ? '0 8px' : 20, overflow: 'auto', flex: 1, minHeight: 0 }}>
+              <h2 style={{ margin: card.h === 1 ? '4px 0' : '0 0 12px', fontSize: card.h === 1 ? 11 : 13, fontWeight: 600, overflowWrap: 'anywhere' }}>{grouped ? title : field ? `${monitor?.name || title} / ${fieldLabel(field)}` : `${title} / ${label}`}</h2>
               {!monitor && !grouped ? <Muted>{ready ? '監視なし' : '読み込み中…'}</Muted> : <>
                 {grouped && card.kind !== 'status' ? <GroupedGraphs kind={card.kind} compact={card.h === 1} series={[{ monitorId: card.monitorId, field: card.field }, ...card.extras!].map(source => {
                   const sourceMonitor = monitors.find(monitor => monitor.uuid === source.monitorId);
                   const sourceField = source.field && (sourceMonitor?.check_items.json_fields?.find(field => JSON.stringify(field.path) === JSON.stringify(source.field?.path)) || source.field);
                   return { id: sourceKey(source), label: sourceLabel(source), results: history[source.monitorId] || [], field: sourceField, error: errors[source.monitorId], missing: ready && !sourceMonitor };
                 })} /> : card.kind === 'status' ? <><Badge tone={tone(monitor!)}>{statusLabel(monitor!)}</Badge><p style={{ fontSize: 28, margin: '20px 0', fontWeight: 600 }}>{monitor?.state?.response_time ?? '—'} <Muted>ms</Muted></p><Muted>最終確認 {dateTime(monitor?.state?.last_checked_at)}</Muted></>
-                  : <>{errors[card.monitorId] && <Notice bad role="alert">{errors[card.monitorId]}</Notice>}{loading && !history[card.monitorId] ? <Muted>履歴を取得中…</Muted> : card.kind === 'response' ? <ResponseChart results={data} /> : card.kind === 'uptime' ? <UptimeHistory results={data} compact={card.h === 1} /> : <JsonMetrics fields={[field!]} results={data} />}</>}
+                  : <>{errors[card.monitorId] && <Notice bad role="alert">{errors[card.monitorId]}</Notice>}{loading && !history[card.monitorId] ? <Muted>履歴を取得中…</Muted> : isGauge ? <Tachometer label={card.kind === 'response' ? '応答時間' : fieldLabel(field!)} value={card.kind === 'response' ? data[0]?.response_time : data[0] ? jsonValues(data[0]).find(value => value.type === 'number' && JSON.stringify(value.path) === JSON.stringify(field?.path))?.value : null} min={card.gaugeMin ?? 0} max={card.gaugeMax ?? 100} unit={card.kind === 'response' ? 'ms' : ''} /> : card.kind === 'response' ? <ResponseChart results={data} /> : card.kind === 'uptime' ? <UptimeHistory results={data} compact={card.h === 1} /> : <JsonMetrics fields={[field!]} results={data} />}</>}
 
               </>}
             </div>
@@ -215,6 +225,10 @@ export default function Dashboard({ monitors, api, epoch, autoRefresh, onAutoRef
           <Field>表示する監視<Select aria-label="表示する監視" value={monitorId} onChange={event => { setMonitorId(event.target.value); setKind('status'); setFieldIndex('0'); setExtras([]); }}>{monitors.map(monitor => <option key={monitor.uuid} value={monitor.uuid}>{monitor.name}</option>)}</Select></Field>
           <Field>カードの内容<Select aria-label="カードの内容" value={kind} onChange={event => { setKind(event.target.value as Card['kind']); setExtras([]); }}><option value="status">稼働状態</option><option value="uptime">稼働の記録グラフ</option>{selected?.check_type === 'pull' && <option value="response">応答時間グラフ</option>}{!!fields.length && <option value="json">JSON の値・グラフ</option>}</Select></Field>
           {kind === 'json' && <Field>JSON の項目<Select aria-label="JSON の項目" value={fieldIndex} onChange={event => { setFieldIndex(event.target.value); setExtras([]); }}>{fields.map((field, index) => <option key={index} value={index}>{fieldLabel(field)} ({field.type})</option>)}</Select></Field>}
+          {numeric && <>
+            <Field>数値の表示<Select aria-label="数値の表示" value={display} onChange={event => setDisplay(event.target.value as 'graph' | 'gauge')}><option value="graph">グラフ</option><option value="gauge">タコメータ</option></Select></Field>
+            {gauge && <><Field>メーターの最小値<Input aria-label="メーターの最小値" type="number" step="any" required value={gaugeMin} onChange={event => setGaugeMin(event.target.value)} /></Field><Field>メーターの最大値<Input aria-label="メーターの最大値" type="number" step="any" required value={gaugeMax} onChange={event => setGaugeMax(event.target.value)} /></Field>{!validRange && <Notice bad>最大値は最小値より大きい数値を指定してください。</Notice>}</>}
+          </>}
           {canGroup && !!options.length && <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             <legend style={{ fontSize: 12, fontWeight: 600, marginBottom: 12 }}>一緒に表示するグラフ</legend>
             <div style={{ display: 'grid', gap: 12, maxHeight: 240, overflow: 'auto' }}>{options.map(source => {
@@ -223,7 +237,7 @@ export default function Dashboard({ monitors, api, epoch, autoRefresh, onAutoRef
             })}</div>
           </fieldset>}
         </div>
-        <div style={{ padding: '18px 24px', borderTop: `1px solid ${color.line}`, display: 'flex', justifyContent: 'end', gap: 8 }}><Button type="button" onClick={() => setAdding(false)}>キャンセル</Button><Button primary type="submit" disabled={!selected}>{editingCard ? '変更を保存' : '追加する'}</Button></div>
+        <div style={{ padding: '18px 24px', borderTop: `1px solid ${color.line}`, display: 'flex', justifyContent: 'end', gap: 8 }}><Button type="button" onClick={() => setAdding(false)}>キャンセル</Button><Button primary type="submit" disabled={!selected || (gauge && !validRange)}>{editingCard ? '変更を保存' : '追加する'}</Button></div>
       </form>
     </Dialog>}
   </>;

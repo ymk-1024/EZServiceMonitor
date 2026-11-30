@@ -1,10 +1,12 @@
+import WolClient from './components/WolClient';
+import Vulnerabilities from './components/Vulnerabilities';
 import Settings from './components/Settings';
 import { useTheme } from './theme';
 import { setUrlValues, useUrlBoolean, useUrlState } from './navigation';
 import Dashboard from './components/Dashboard';
 import { useEffect, useMemo, useState } from 'react';
 import styled from '@emotion/styled';
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ArrowUpRight, Check, ChevronRight, CircleCheck, Clock3, KeyRound, LayoutDashboard, Pause, Plus, Radio, RefreshCw, Search, Server, Settings2, ShieldAlert, X } from 'lucide-react';
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ArrowUpRight, Check, ChevronRight, CircleCheck, Clock3, KeyRound, LayoutDashboard, Pause, Plus, Power, Radio, RefreshCw, Search, Server, Settings2, ShieldAlert, X } from 'lucide-react';
 import { createApi, errorMessage } from './api';
 import type { CheckResult, Incident, Monitor, MonitorInput } from './types';
 import { Badge, Button, Empty, IconButton, Input, Mono, Notice, Panel, PanelHead, Select, Table, TableWrap, color } from './styles';
@@ -13,21 +15,21 @@ import MonitorDetail, { dateTime, statusLabel, tone } from './components/Monitor
 
 const Frame = styled.div`display: flex; min-height: 100dvh; @media(max-width: 760px) { flex-direction: column; }`;
 const Sidebar = styled.aside`
-  width: 218px; position: fixed; inset: 0 auto 0 0; background: #1c2c29; color: #dce4d9; display: flex; flex-direction: column; padding: 32px 18px 22px; z-index: 10;
+  width: 218px; position: fixed; inset: 0 auto 0 0; background: var(--sidebar-bg); color: var(--sidebar-ink); display: flex; flex-direction: column; padding: 32px 18px 22px; z-index: 10;
   @media(max-width: 1100px) { width: 184px; padding-inline: 12px; }
   @media(max-width: 760px) { position: relative; inset: auto; width: 100%; padding: 16px 18px; flex-direction: row; align-items: center; gap: 15px; flex-wrap: wrap; }
 `;
 const Brand = styled.div`
   display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #fff; font-size: 20px; font-weight: 650; letter-spacing: -.8px;
   > img { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
-  small { color: #9baea0; font-size: 9px; display: block; letter-spacing: 1.7px; margin-top: 3px; font-weight: 400; }
+  small { color: var(--sidebar-subtle); font-size: 9px; display: block; letter-spacing: 1.7px; margin-top: 3px; font-weight: 400; }
 `;
-const NavLabel = styled.p`font-size: 9px; color: #718b7e; letter-spacing: 1.6px; padding: 0 12px; margin: 46px 0 13px; @media(max-width: 760px) { display: none; }`;
+const NavLabel = styled.p`font-size: 9px; color: var(--sidebar-label); letter-spacing: 1.6px; padding: 0 12px; margin: 46px 0 13px; @media(max-width: 760px) { display: none; }`;
 const NavButton = styled.button<{ active?: boolean }>`
   width: 100%; display: flex; align-items: center; gap: 10px; border: 0; padding: 13px 12px; border-radius: 6px; cursor: pointer;
-  background: ${p => p.active ? '#33443b' : 'none'}; color: ${p => p.active ? '#f4ead9' : '#a7b6aa'}; font-size: 12px; text-align: left; margin-bottom: 5px;
-  svg { width: 16px; height: 16px; } &:hover { background: #304039; }
-  b { margin-left: auto; font-size: 10px; padding: 2px 6px; background: #4d5e47; border-radius: 4px; font-weight: 500; }
+  background: ${p => p.active ? 'var(--sidebar-active)' : 'none'}; color: ${p => p.active ? 'var(--sidebar-active-ink)' : 'var(--sidebar-muted)'}; font-size: 12px; text-align: left; margin-bottom: 5px;
+  svg { width: 16px; height: 16px; } &:hover { background: var(--sidebar-hover); }
+  b { margin-left: auto; font-size: 10px; padding: 2px 6px; background: var(--sidebar-badge); border-radius: 4px; font-weight: 500; }
   @media(max-width: 760px) { width: auto; padding: 10px; margin: 0; span { display: none; } b { display: none; } }
 `;
 const Workspace = styled.div`margin-left: 218px; flex: 1; min-width: 0; @media(max-width: 1100px) { margin-left: 184px; } @media(max-width: 760px) { margin-left: 0; }`;
@@ -93,7 +95,8 @@ export default function App() {
   const [theme, toggleTheme] = useTheme();
   const [key, setKey] = useState('');
   const api = useMemo(() => createApi(key), [key]);
-  const [page, setPage] = useUrlState<'dashboard' | 'monitors' | 'incidents' | 'settings'>('page', 'dashboard', ['dashboard', 'monitors', 'incidents', 'settings']);
+  const [page, setPage] = useUrlState<'dashboard' | 'monitors' | 'incidents' | 'settings' | 'vulnerabilities' | 'wolClient'>('page', 'dashboard', ['dashboard', 'monitors', 'incidents', 'settings', 'vulnerabilities', 'wolClient']);
+  const showMonitorActions = page === 'dashboard' || page === 'monitors' || page === 'incidents';
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [selectedId, setSelectedId] = useUrlState<string>('monitor', '');
   const selected = monitors.find(row => row.uuid === selectedId);
@@ -258,14 +261,16 @@ export default function App() {
         <NavButton active={page === 'dashboard'} onClick={() => setPage('dashboard')} aria-current={page === 'dashboard' ? 'page' : undefined} aria-label="監視ダッシュボード" title="監視ダッシュボード"><LayoutDashboard /><span>ダッシュボード</span></NavButton>
         <NavButton active={page === 'monitors'} onClick={() => setPage('monitors')} aria-current={page === 'monitors' ? 'page' : undefined} aria-label="監視管理" title="監視管理"><Server /><span>監視管理</span><b>{monitors.length}</b></NavButton>
         <NavButton active={page === 'incidents'} onClick={() => setPage('incidents')} aria-current={page === 'incidents' ? 'page' : undefined} title="インシデント"><ShieldAlert /><span>インシデント</span>{counts.down > 0 && <b>{counts.down}</b>}</NavButton>
+        <NavButton active={page === 'vulnerabilities'} onClick={() => setPage('vulnerabilities')} aria-current={page === 'vulnerabilities' ? 'page' : undefined} title="脆弱性監視"><ShieldAlert /><span>脆弱性監視</span></NavButton>
+        <NavButton active={page === 'wolClient'} onClick={() => setPage('wolClient')} aria-current={page === 'wolClient' ? 'page' : undefined} title="wolClient" aria-label="wolClient"><Power /><span>wolClient</span></NavButton>
         <NavButton active={page === 'settings'} onClick={() => setPage('settings')} aria-current={page === 'settings' ? 'page' : undefined} title="設定" aria-label="設定"><Settings2 /><span>設定</span></NavButton>
       </nav>
     </Sidebar>
     <Workspace>
-      <Topbar><div style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 11 }}><span style={{ color: color.muted }}>ワークスペース</span><ChevronRight size={12} /><span>{page === 'dashboard' ? 'ダッシュボード' : page === 'monitors' ? '監視管理' : page === 'settings' ? '設定' : 'インシデント'}</span></div><div style={{ display: 'flex', gap: 8 }}><Button compact onClick={() => setPage('settings')}><KeyRound />{key ? 'API キー接続' : 'ローカル接続'}</Button></div></Topbar>
+      <Topbar><div style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 11 }}><span style={{ color: color.muted }}>ワークスペース</span><ChevronRight size={12} /><span>{page === 'wolClient' ? 'wolClient' : page === 'vulnerabilities' ? '脆弱性監視' : page === 'dashboard' ? 'ダッシュボード' : page === 'monitors' ? '監視管理' : page === 'settings' ? '設定' : 'インシデント'}</span></div></Topbar>
       <Main>
-        <PageHeading><div><h1>{page === 'dashboard' ? '監視ダッシュボード' : page === 'monitors' ? '監視管理' : page === 'settings' ? '設定' : 'インシデント'}</h1></div>{page !== 'settings' && <div style={{ display: 'flex', gap: 9 }}><IconButton aria-label="最新の状態に更新" title="最新の状態に更新" onClick={() => setEpoch(n => n + 1)} disabled={loading}><RefreshCw /></IconButton><Button primary onClick={() => setEditor('new')}><Plus />監視を追加</Button></div>}</PageHeading>
-        {loadError && page !== 'settings' && <div style={{ marginBottom: 20 }}><Notice bad role="alert"><AlertTriangle /><div>{loadError}{updated && <div>最終取得時点のデータを表示しています。</div>}<Button compact style={{ marginTop: 8 }} onClick={() => setPage('settings')}>接続設定を開く</Button></div></Notice></div>}
+        <PageHeading><div><h1>{page === 'wolClient' ? 'wolClient' : page === 'dashboard' ? '監視ダッシュボード' : page === 'monitors' ? '監視管理' : page === 'settings' ? '設定' : 'インシデント'}</h1></div>{showMonitorActions && <div style={{ display: 'flex', gap: 9 }}><IconButton aria-label="最新の状態に更新" title="最新の状態に更新" onClick={() => setEpoch(n => n + 1)} disabled={loading}><RefreshCw /></IconButton><Button primary onClick={() => setEditor('new')}><Plus />監視を追加</Button></div>}</PageHeading>
+        {loadError && page !== 'settings' && page !== 'wolClient' && <div style={{ marginBottom: 20 }}><Notice bad role="alert"><AlertTriangle /><div>{loadError}{updated && <div>最終取得時点のデータを表示しています。</div>}<Button compact style={{ marginTop: 8 }} onClick={() => setPage('settings')}>接続設定を開く</Button></div></Notice></div>}
         {(page === 'monitors' || page === 'incidents') && <Stats>
           <Stat><div>すべての監視<Server /></div><strong>{updated ? monitors.length : '—'}</strong><p>Pull {monitors.filter(m => m.check_type === 'pull').length} / Push {monitors.filter(m => m.check_type === 'push').length}</p></Stat>
           <Stat accent="#71a887"><div>正常に稼働<CircleCheck /></div><strong>{updated ? counts.up : '—'}</strong></Stat>
@@ -273,7 +278,7 @@ export default function App() {
           <Stat accent={counts.down ? '#d26f5f' : '#b3bba9'}><div>障害を検知<ShieldAlert /></div><strong>{updated ? counts.down : '—'}</strong></Stat>
           <Stat accent="#b1ac8c"><div>停止中 / 確認待ち<Clock3 /></div><strong>{updated ? counts.paused + counts.unknown : '—'}</strong><p>停止 {counts.paused} / 初回確認待ち {counts.unknown}</p></Stat>
         </Stats>}
-        {page === 'settings' ? <Settings api={api} currentKey={key} onSaveKey={value => { setKey(value); setEpoch(n => n + 1); }} theme={theme} onToggleTheme={toggleTheme} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} /> : page === 'dashboard' ? <Dashboard monitors={monitors} api={api} epoch={epoch} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} ready={!!updated && !loadError} onManage={id => { if (id) setSelectedId(id); setPage('monitors'); }} /> : page === 'monitors' ? <Columns>
+        {page === 'wolClient' ? <WolClient api={api} /> : page === 'vulnerabilities' ? <Vulnerabilities api={api} /> : page === 'settings' ? <Settings api={api} currentKey={key} onSaveKey={value => { setKey(value); setEpoch(n => n + 1); }} theme={theme} onToggleTheme={toggleTheme} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} /> : page === 'dashboard' ? <Dashboard monitors={monitors} api={api} epoch={epoch} autoRefresh={autoRefresh} onAutoRefresh={() => setAutoRefresh(value => !value)} ready={!!updated && !loadError} onManage={id => { if (id) setSelectedId(id); setPage('monitors'); }} /> : page === 'monitors' ? <Columns>
           <Panel>
             <PanelHead><div><h2>監視一覧 <span style={{ color: color.muted, fontSize: 11, marginLeft: 6 }}>{monitors.length}</span></h2></div><Button compact aria-pressed={autoRefresh} onClick={() => setAutoRefresh(v => !v)}>{autoRefresh ? <Radio /> : <Pause />}{autoRefresh ? '自動更新中' : '自動更新オフ'}</Button></PanelHead>
             <Toolbar><label><Search /><Input aria-label="監視を検索" value={query} onChange={e => setQuery(e.target.value)} placeholder="監視名・URL で検索" /></label><FilterTabs aria-label="監視タイプで絞り込み">{(['all', 'pull', 'push'] as const).map(value => <button key={value} onClick={() => setKind(value)} aria-pressed={kind === value}>{value === 'all' ? 'すべて' : value.toUpperCase()}</button>)}</FilterTabs><Select aria-label="状態で絞り込み" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}><option value="all">すべての状態</option><option value="up">正常</option><option value="warning">警告</option><option value="down">障害</option><option value="unknown">確認待ち</option><option value="paused">停止中</option></Select></Toolbar>

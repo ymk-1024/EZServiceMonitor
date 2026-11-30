@@ -5,7 +5,9 @@ test('OS のテーマに追従し、手動の切り替えを再読み込み後�
   await page.goto('/app/');
   const root = page.locator('html');
   await expect(root).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 32, 27)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+  await expect(page.locator('aside')).toHaveCSS('background-color', 'rgb(20, 20, 20)');
+  await expect(page.getByRole('button', { name: '監視ダッシュボード', exact: true })).toHaveCSS('background-color', 'rgb(48, 48, 48)');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(root).toHaveAttribute('data-theme', 'light');
   await page.getByRole('button', { name: '設定', exact: true }).click();
@@ -20,7 +22,7 @@ test('OS のテーマに追従し、手動の切り替えを再読み込み後�
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: '監視ダッシュボード', exact: true }).click();
   await page.getByRole('button', { name: '監視を追加', exact: true }).first().click();
-  await expect(page.getByRole('dialog')).toHaveCSS('background-color', 'rgb(30, 44, 39)');
+  await expect(page.getByRole('dialog')).toHaveCSS('background-color', 'rgb(26, 26, 26)');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '設定', exact: true }).click();
   await page.getByRole('button', { name: 'ライトモードに切り替え' }).click();

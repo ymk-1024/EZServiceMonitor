@@ -134,6 +134,12 @@ export function createDiscordBotService(db, monitors, { vault, clientFactory = (
     }
     return {
         status, channels, flush,
+        async notifyVulnerability(content) {
+            if (!client?.isReady() || !settings()?.channel_id) return false;
+            const channel = await destination(settings().channel_id);
+            await channel.send({ content, allowedMentions: { parse: [] } });
+            return true;
+        },
         async save(input) { await exclusive(async () => {
             if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !['token', 'channelId'].includes(key))) fail('設定形式が不正です。');
             if (input.token !== undefined) {
