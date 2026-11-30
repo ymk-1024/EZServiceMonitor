@@ -1,7 +1,7 @@
 /target
 /nodejs/node_modules/
 /nodejs/.env
-/nodejs/dist/
+# /nodejs/dist/
 /nodejs/test-results/
 /nodejs/playwright-report/
 /nodejs/**/*.sqlite
